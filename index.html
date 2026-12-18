@@ -121,7 +121,7 @@
         overflow: hidden;
       }
 
-      /* ป้ายชื่ออาคารภาษาไทยลอยเหนือโมเดล 3 มิติ */
+      /* ป้ายชื่ออาคารภาษาไทยลอยเหนือโมเดล 3 มิติ (ห้ามใส่ transition: transform บน root ของ CSS2DObject เพื่อกันอาการลอยตามช้า) */
       .campus-label-3d {
         pointer-events: auto;
         cursor: pointer;
@@ -131,7 +131,7 @@
         gap: 6px;
         padding: 4px 10px;
         border-radius: 8px;
-        background: rgba(17, 24, 39, 0.9);
+        background: rgba(17, 24, 39, 0.92);
         color: #ffffff;
         border: 1.5px solid rgba(250, 204, 21, 0.75);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
@@ -140,14 +140,13 @@
         font-weight: 500;
         line-height: 1.25;
         white-space: nowrap;
-        transform: translate(-50%, -100%);
-        transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+        transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
       }
 
       .campus-label-3d:hover {
         background: #0f172a;
         border-color: #facc15;
-        transform: translate(-50%, -112%) scale(1.05);
+        box-shadow: 0 6px 18px rgba(250, 204, 21, 0.35);
       }
 
       .campus-label-3d.is-selected {
@@ -179,6 +178,7 @@
 
       .labels-hidden .campus-label-3d {
         opacity: 0;
+        visibility: hidden;
         pointer-events: none;
       }
 
@@ -843,7 +843,7 @@
         left: calc(var(--sidebar-width) + 24px);
         bottom: 12px;
         z-index: 29;
-        width: min(390px, calc(100vw - 260px));
+        width: min(390px, calc(100vw - var(--sidebar-width) - 272px));
         max-height: calc(100vh - var(--header-height) - 24px);
         background: var(--surface-primary);
         border: 1px solid var(--border-hairline);
@@ -866,6 +866,7 @@
 
       .sidebar.is-collapsed ~ .info-card {
         left: 12px;
+        width: min(390px, calc(100vw - 260px));
       }
 
       .info-card-head {
@@ -1080,6 +1081,12 @@
           max-height: 46vh;
         }
       }
+
+      @media (max-height: 500px) {
+        .minimap-card {
+          display: none;
+        }
+      }
     </style>
   </head>
 
@@ -1099,6 +1106,7 @@
           type="button"
           title="เปิด/ปิดเมนูนำทาง"
           aria-label="เปิด/ปิดเมนูนำทาง"
+          aria-expanded="true"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
             <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" />
@@ -1492,7 +1500,7 @@
           wallColor: "#fef3c7",
           roofColor: "#c2410c",
           trimColor: "#fed7aa",
-          pos: { x: 23.5, z: -7.5 },
+          pos: { x: 24.0, z: -7.5 },
           size: { w: 7.5, d: 31, h: 7.8 },
           facing: "west",
           cameraOffset: { x: -22, y: 18, z: 18 },
@@ -1733,8 +1741,8 @@
           floors: "-",
           wallColor: "#4d7c0f",
           roofColor: "#65a30d",
-          pos: { x: 2.0, z: -8.5 },
-          size: { w: 32, d: 33, h: 0.25 },
+          pos: { x: 2.0, z: -11.0 },
+          size: { w: 30, d: 26, h: 0.25 },
           cameraOffset: { x: 0, y: 28, z: 28 },
           entranceNode: "n_flagpole",
           description:
@@ -1756,8 +1764,8 @@
           floors: "-",
           wallColor: "#ffffff",
           roofColor: "#dc2626",
-          pos: { x: 2.0, z: 5.0 },
-          size: { w: 4.5, d: 4.5, h: 11.5 },
+          pos: { x: 2.0, z: 6.5 },
+          size: { w: 6.0, d: 6.0, h: 11.5 },
           cameraOffset: { x: 8, y: 12, z: 14 },
           entranceNode: "n_flagpole",
           description:
@@ -2082,35 +2090,60 @@
          ======================================================================== */
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
+      const pendingSignDraws = [];
+
       function makeSignTexture(bg, fg, title, subtitle = "", align = "center") {
         const c = document.createElement("canvas");
         c.width = 512;
         c.height = 160;
         const ctx = c.getContext("2d");
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.strokeStyle = fg;
-        ctx.lineWidth = 6;
-        ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
 
-        ctx.fillStyle = fg;
-        ctx.textAlign = align;
-        ctx.textBaseline = "middle";
-        const x = align === "center" ? 256 : 36;
-        if (subtitle) {
-          ctx.font = "700 44px Kanit, sans-serif";
-          ctx.fillText(title, x, 62);
-          ctx.font = "600 24px Sarabun, sans-serif";
-          ctx.fillText(subtitle, x, 114);
-        } else {
-          ctx.font = "700 48px Kanit, sans-serif";
-          ctx.fillText(title, x, 80);
-        }
+        const draw = () => {
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.strokeStyle = fg;
+          ctx.lineWidth = 6;
+          ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
 
+          ctx.fillStyle = fg;
+          ctx.textAlign = align;
+          ctx.textBaseline = "middle";
+          const x = align === "center" ? 256 : 36;
+          const maxW = c.width - 48;
+          const fitFont = (text, startSize, family, weight = "700") => {
+            let size = startSize;
+            while (size > 16) {
+              ctx.font = `${weight} ${size}px ${family}`;
+              if (ctx.measureText(text).width <= maxW) break;
+              size -= 2;
+            }
+          };
+          if (subtitle) {
+            fitFont(title, 44, "Kanit, sans-serif", "700");
+            ctx.fillText(title, x, 62);
+            fitFont(subtitle, 24, "Sarabun, sans-serif", "600");
+            ctx.fillText(subtitle, x, 114);
+          } else {
+            fitFont(title, 48, "Kanit, sans-serif", "700");
+            ctx.fillText(title, x, 80);
+          }
+        };
+
+        draw();
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = maxAniso;
+        pendingSignDraws.push({ draw, tex });
         return tex;
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          pendingSignDraws.forEach(({ draw, tex }) => {
+            draw();
+            tex.needsUpdate = true;
+          });
+        });
       }
 
       function makeFootballTexture() {
@@ -2314,13 +2347,18 @@
       road3004.receiveShadow = true;
       campusGroup.add(road3004);
 
-      const sidewalkFront = new THREE.Mesh(
-        new THREE.BoxGeometry(112, 0.26, 2.6),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
-      );
-      sidewalkFront.position.set(0, 0.04, -28.9);
-      sidewalkFront.receiveShadow = true;
-      campusGroup.add(sidewalkFront);
+      const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+      // แบ่งทางเท้าเป็น 3 ช่วงเพื่อเว้นทางรถเข้าประตูที่ 1 (-37) และประตูที่ 2 (+31) ไม่ให้ทับถนน
+      [
+        { x: -48.1, w: 15.8 },
+        { x: -3.0, w: 61.4 },
+        { x: 45.1, w: 21.8 }
+      ].forEach((seg) => {
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.24, 2.5), sidewalkMat);
+        sw.position.set(seg.x, 0.03, -28.9);
+        sw.receiveShadow = true;
+        campusGroup.add(sw);
+      });
 
       // ป้ายบอกเส้นทางไป อบต.ทุ่งค่าย ทางด้านขวาของถนนสาย 3004
       {
@@ -2437,24 +2475,27 @@
         return mesh;
       }
 
-      // ถนนประตูทางเข้าที่ 1 (ซ้าย: จากสาย 3004 ลงไปถึงหน้าโรงอาหาร)
-      addFlatRoad(-37, -3.5, 4.4, 52, concreteMat);
+      // ถนนประตูทางเข้าที่ 1 (ซ้าย: จากสาย 3004 ลงไปถึงหน้าโรงอาหาร ไม่ซ้อนทับตัวอาคาร)
+      addFlatRoad(-37, -4.75, 4.4, 50.5, concreteMat, 0.13);
       // ถนนประตูทางเข้าที่ 2 (ขวา: จากสาย 3004 ลงไปเชื่อมถนนสีรุ้งและอาคารอำนวยการ)
-      addFlatRoad(31, -7.5, 4.4, 44, concreteMat);
-      // ถนนภายในโรงเรียนแนวขวาง (โซนซ้าย สีฟ้าอ่อนตามแผนผัง)
-      addFlatRoad(-25.5, 14, 23, 5.4, new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.82 }));
+      addFlatRoad(31, -7.25, 4.4, 45.5, concreteMat, 0.13);
+      // ถนนภายในโรงเรียนแนวขวาง (โซนซ้าย สีฟ้าอ่อนตามแผนผัง — ยกระดับต่าง 0.015 กัน Z-fighting)
+      addFlatRoad(-25.5, 14, 23, 5.4, new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.82 }), 0.145);
       // ถนนสีรุ้งหมายเลข 6 (หลังสนามฟุตบอล เชื่อมซ้าย-ขวา)
-      addFlatRoad(8.5, 14, 45, 5.4, new THREE.MeshStandardMaterial({ map: makeRainbowRoadTexture(), roughness: 0.78 }));
+      addFlatRoad(8.5, 14, 45, 5.4, new THREE.MeshStandardMaterial({ map: makeRainbowRoadTexture(), roughness: 0.78 }), 0.145);
 
-      // ทางเดินคอนกรีตเชื่อมต่ออาคารทุกโซน
-      addFlatRoad(-43.5, 19.5, 15, 2.2, walkwayMat, 0.12); // หน้าโรงอาหาร
-      addFlatRoad(-26.5, 19.2, 10, 5.2, walkwayMat, 0.12); // หน้าอาคารอเนกประสงค์
-      addFlatRoad(-12.5, 19.2, 11, 5.2, walkwayMat, 0.12); // หน้าห้องประชุมราชพฤกษ์
-      addFlatRoad(-1.5, 19.2, 6, 5.2, walkwayMat, 0.12); // หน้าห้องน้ำ 401
-      addFlatRoad(16.5, 19.0, 22, 5.0, walkwayMat, 0.12); // หน้าอาคารอำนวยการ
-      addFlatRoad(40.5, 4.0, 2.2, 36, walkwayMat, 0.12); // หน้าอาคารสีฟ้าและทางไปห้องน้ำหลัง
-      addFlatRoad(35.8, 14.0, 10, 3.2, walkwayMat, 0.12); // เชื่อมถนนสีรุ้งไปฝั่งอาคารสีฟ้า
-      addFlatRoad(42.5, 22.0, 6, 4.5, walkwayMat, 0.12); // หน้าห้องน้ำยูนิเซฟ/401
+      // ทางเดินคอนกรีตเชื่อมต่ออาคารทุกโซนและลานเข้าแถวหน้าเสาธง
+      addFlatRoad(-43.5, 19.6, 15.5, 2.6, walkwayMat, 0.115); // หน้าโรงอาหาร
+      addFlatRoad(-26.5, 19.2, 10, 5.2, walkwayMat, 0.115); // หน้าอาคารอเนกประสงค์
+      addFlatRoad(-12.5, 19.2, 11, 5.2, walkwayMat, 0.115); // หน้าห้องประชุมราชพฤกษ์
+      addFlatRoad(-1.5, 19.2, 6, 5.2, walkwayMat, 0.115); // หน้าห้องน้ำ 401
+      addFlatRoad(16.5, 19.0, 22, 5.0, walkwayMat, 0.115); // หน้าอาคารอำนวยการ
+      addFlatRoad(2.0, 6.5, 14, 6.5, walkwayMat, 0.115); // ลานเข้าแถวเคารพธงชาติ
+      addFlatRoad(40.5, 4.0, 2.2, 36, walkwayMat, 0.115); // หน้าอาคารสีฟ้าและทางไปห้องน้ำหลัง
+      addFlatRoad(35.8, 14.0, 10, 3.2, walkwayMat, 0.115); // เชื่อมถนนสีรุ้งไปฝั่งอาคารสีฟ้า
+      addFlatRoad(42.5, 22.0, 6, 4.5, walkwayMat, 0.115); // หน้าห้องน้ำยูนิเซฟ/401
+      // พื้นสวนหย่อมหลังอาคารสีฟ้า
+      addFlatRoad(46.5, 14.5, 9.5, 7.5, new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.92 }), 0.11);
 
       /* ========================================================================
          ส่วนที่ 6: ตัวสร้างโมเดลอาคารและสถานที่ 3 มิติแบบ Low-Poly Composite Group
@@ -2499,7 +2540,7 @@
         return roof;
       }
 
-      // ฟังก์ชันสร้างหน้าต่างและเสาตกแต่งอาคาร
+      // ฟังก์ชันสร้างหน้าต่าง ประตู ระเบียงทางเดิน และเสาตกแต่งอาคาร
       function decorateFacade(group, w, d, wallH, floors = 1, facing = "west") {
         const isEW = facing === "west" || facing === "east";
         const span = isEW ? d : w;
@@ -2507,29 +2548,35 @@
         const floorH = wallH / floors;
 
         for (let f = 0; f < floors; f++) {
-          const baseY = f * floorH;
+          const baseY = 0.4 + f * floorH;
           for (let i = 0; i < count; i++) {
             const offset = -span / 2 + (span / (count + 1)) * (i + 1);
-            // หน้าต่าง
-            const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 0.14), sharedGlassMat);
-            // กรอบหน้าต่าง
-            const frame = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.5, 0.1), whiteTrimMat);
+            const isDoor = i === 1 || (count >= 6 && i === count - 2);
+            const win = new THREE.Mesh(
+              new THREE.BoxGeometry(isDoor ? 1.15 : 1.5, isDoor ? 2.15 : 1.35, 0.14),
+              isDoor ? darkWoodMat : sharedGlassMat
+            );
+            const frame = new THREE.Mesh(
+              new THREE.BoxGeometry(isDoor ? 1.32 : 1.68, isDoor ? 2.25 : 1.5, 0.1),
+              whiteTrimMat
+            );
+            const elY = isDoor ? baseY + 1.12 : baseY + floorH * 0.56;
 
             if (isEW) {
               const sideX = facing === "west" ? -w / 2 - 0.04 : w / 2 + 0.04;
               win.rotation.y = Math.PI / 2;
               frame.rotation.y = Math.PI / 2;
-              win.position.set(sideX, baseY + floorH * 0.56, offset);
-              frame.position.set(sideX * 0.995, baseY + floorH * 0.56, offset);
+              win.position.set(sideX, elY, offset);
+              frame.position.set(sideX * 0.995, elY, offset);
             } else {
               const sideZ = facing === "north" ? -d / 2 - 0.04 : d / 2 + 0.04;
-              win.position.set(offset, baseY + floorH * 0.56, sideZ);
-              frame.position.set(offset, baseY + floorH * 0.56, sideZ * 0.995);
+              win.position.set(offset, elY, sideZ);
+              frame.position.set(offset, elY, sideZ * 0.995);
             }
             group.add(frame, win);
           }
 
-          // ระเบียงทางเดินและเสาอาคาร
+          // ระเบียงทางเดินและเสาอาคาร (วางพื้นระเบียงบนฐานอย่างถูกต้อง)
           const balconyDepth = 1.6;
           const balconyW = isEW ? balconyDepth : w + 0.2;
           const balconyD = isEW ? d + 0.2 : balconyDepth;
@@ -2542,19 +2589,20 @@
             whiteTrimMat
           );
 
+          const deckY = f === 0 ? 0.28 : baseY - 0.06;
           if (facing === "west") {
-            balcony.position.set(-w / 2 - balconyDepth / 2, baseY + 0.14, 0);
-            rail.position.set(-w / 2 - balconyDepth + 0.1, baseY + 0.62, 0);
+            balcony.position.set(-w / 2 - balconyDepth / 2, deckY, 0);
+            rail.position.set(-w / 2 - balconyDepth + 0.1, baseY + 0.42, 0);
           } else if (facing === "east") {
-            balcony.position.set(w / 2 + balconyDepth / 2, baseY + 0.14, 0);
-            rail.position.set(w / 2 + balconyDepth - 0.1, baseY + 0.62, 0);
+            balcony.position.set(w / 2 + balconyDepth / 2, deckY, 0);
+            rail.position.set(w / 2 + balconyDepth - 0.1, baseY + 0.42, 0);
           } else {
-            balcony.position.set(0, baseY + 0.14, -d / 2 - balconyDepth / 2);
-            rail.position.set(0, baseY + 0.62, -d / 2 - balconyDepth + 0.1);
+            balcony.position.set(0, deckY, -d / 2 - balconyDepth / 2);
+            rail.position.set(0, baseY + 0.42, -d / 2 - balconyDepth + 0.1);
           }
           balcony.receiveShadow = true;
           group.add(balcony);
-          if (f > 0 || floors === 1) group.add(rail);
+          if (f > 0) group.add(rail);
 
           // เสาโครงสร้างระเบียง
           const colCount = Math.max(3, Math.floor(span / 4.8));
@@ -2935,13 +2983,27 @@
           roof.position.y = h + 0.4;
           g.add(roof);
         } else if (loc.type === "building_admin") {
-          // อาคารอำนวยการหมายเลข 3 (ทรงตัว L ตามแผนผัง)
+          // อาคารอำนวยการหมายเลข 3 (ทรงตัว L ต่อปีกด้านขวาตามแผนผัง ไม่ซ้อนถนนสีรุ้งและระเบียงหน้า)
           const base = new THREE.Mesh(
-            new THREE.BoxGeometry(w + 1.2, 0.4, d + 2.4),
+            new THREE.BoxGeometry(w + 1.6, 0.4, d + 1.8),
             new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 })
           );
-          base.position.set(0, 0.2, -0.6);
+          base.position.set(0, 0.2, -0.3);
+          base.receiveShadow = true;
           g.add(base);
+
+          const wingW = 5.6;
+          const wingD = 11.4;
+          const wingX = w / 2 + wingW / 2 - 0.1;
+          const wingZ = -0.6;
+
+          const wingBase = new THREE.Mesh(
+            new THREE.BoxGeometry(wingW + 1.2, 0.4, wingD + 1.2),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 })
+          );
+          wingBase.position.set(wingX, 0.2, wingZ);
+          wingBase.receiveShadow = true;
+          g.add(wingBase);
 
           const mainBody = new THREE.Mesh(
             new THREE.BoxGeometry(w, h, d),
@@ -2954,11 +3016,12 @@
 
           // ปีกยื่นด้านขวาตามแผนผังอาคาร 3
           const wing = new THREE.Mesh(
-            new THREE.BoxGeometry(6.5, h, 5.2),
+            new THREE.BoxGeometry(wingW, h, wingD),
             new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.76 })
           );
-          wing.position.set(w / 2 - 3.25, h / 2 + 0.35, -d / 2 - 2.3);
+          wing.position.set(wingX, h / 2 + 0.35, wingZ);
           wing.castShadow = !isSoftwareGl;
+          wing.receiveShadow = true;
           g.add(wing);
 
           decorateFacade(g, w, d, h, 1, "north");
@@ -2968,8 +3031,8 @@
           roofMain.position.y = h + 0.35;
           g.add(roofMain);
 
-          const roofWing = createPitchedRoof(6.5, 5.4, 1.8, loc.roofColor);
-          roofWing.position.set(w / 2 - 3.25, h + 0.35, -d / 2 - 2.3);
+          const roofWing = createPitchedRoof(wingW, wingD, 1.85, loc.roofColor);
+          roofWing.position.set(wingX, h + 0.35, wingZ);
           g.add(roofWing);
         } else {
           // อาคารเรียนและอาคารบริการทรงมาตรฐาน สปช. (อาคารอนุบาล, อาคารสีฟ้า, ราชพฤกษ์, อเนกประสงค์, ห้องน้ำ)
@@ -3047,20 +3110,20 @@
          ======================================================================== */
       {
         const shadeTreePositions = [
-          // ขอบซ้าย-ขวา-ล่างของสนามฟุตบอล (ตามตำแหน่งต้นไม้ในแผนผังจริง)
-          [-13.5, -22],
-          [-13.5, -15],
-          [-13.5, -8],
-          [-13.5, -1],
-          [-13.5, 6],
-          [17.5, -22],
-          [17.5, -15],
-          [17.5, -8],
-          [17.5, -1],
-          [17.5, 6],
+          // ขอบซ้าย-ขวา-ล่างของสนามฟุตบอล (วางนอกเส้นสนามอย่างเป็นระเบียบตามแผนผัง)
+          [-14.2, -22],
+          [-14.2, -15],
+          [-14.2, -8],
+          [-14.2, -1],
+          [-14.2, 5.5],
+          [17.8, -22],
+          [17.8, -15],
+          [17.8, -8],
+          [17.8, -1],
+          [17.8, 5.5],
           [-9.5, 8.2],
-          [-4.5, 8.2],
-          [8.5, 8.2],
+          [-5.0, 8.2],
+          [9.0, 8.2],
           [13.5, 8.2],
           // ต้นไม้ในสนามเด็กเล่นและโซนหลังอาคารสีฟ้า
           [-32.5, -21],
@@ -3158,7 +3221,7 @@
           [-8, 11.2],
           [12, 11.2],
           [-18, -28.4],
-          [18, -28.4]
+          [23, -28.4]
         ];
         const postGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.8, 8);
         const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5 });
@@ -3188,6 +3251,226 @@
       }
 
       /* ========================================================================
+         ส่วนที่ 7.5: ก้อนเมฆลอยบนท้องฟ้า และรถยนต์วิ่งบนถนนสาย 3004 หน้าโรงเรียน
+         ======================================================================== */
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.94,
+        metalness: 0.0,
+        flatShading: true,
+        transparent: true,
+        opacity: 0.92
+      });
+      const skyClouds = [];
+      {
+        const cloudLobeGeo = new THREE.IcosahedronGeometry(1, 1);
+        const cloudConfigs = [
+          // แถวท้องฟ้าด้านหลังถนนสาย 3004 (มองเห็นชัดเจนในมุมมองเริ่มต้น 3 มิติ)
+          { x: -62, y: 24, z: -52, s: 2.2, speed: 1.25 },
+          { x: -24, y: 29, z: -60, s: 2.7, speed: 0.95 },
+          { x: 14, y: 23, z: -48, s: 2.0, speed: 1.4 },
+          { x: 52, y: 27, z: -58, s: 2.5, speed: 1.1 },
+          { x: -45, y: 19, z: -44, s: 1.7, speed: 1.55 },
+          { x: 36, y: 21, z: -66, s: 2.3, speed: 1.05 },
+          // แถวขอบซ้าย-ขวา (มองเห็นสวยงามเมื่อหมุนกล้องรอบโรงเรียน)
+          { x: -72, y: 22, z: -14, s: 2.1, speed: 1.15 },
+          { x: -68, y: 26, z: 18, s: 2.4, speed: 1.0 },
+          { x: 70, y: 24, z: -10, s: 2.2, speed: 1.3 },
+          { x: 66, y: 20, z: 22, s: 1.9, speed: 1.45 }
+        ];
+
+        const lobeTemplates = [
+          [0, 0.25, 0, 1.55, 1.15, 1.15],
+          [-1.3, -0.05, 0.2, 1.15, 0.9, 0.95],
+          [1.35, -0.05, -0.15, 1.2, 0.92, 0.98],
+          [-0.55, 0.65, -0.2, 1.05, 0.95, 0.95],
+          [0.7, 0.55, 0.25, 1.0, 0.88, 0.92],
+          [0.1, -0.2, 0.65, 1.1, 0.78, 0.85]
+        ];
+
+        cloudConfigs.forEach((cfg, idx) => {
+          const grp = new THREE.Group();
+          lobeTemplates.forEach(([lx, ly, lz, sx, sy, sz], li) => {
+            if (idx % 2 === 1 && li === 5) return;
+            const lobe = new THREE.Mesh(cloudLobeGeo, cloudMat);
+            lobe.position.set(lx, ly, lz);
+            lobe.scale.set(sx, sy, sz);
+            lobe.rotation.y = (idx + li) * 0.6;
+            grp.add(lobe);
+          });
+          grp.position.set(cfg.x, cfg.y, cfg.z);
+          grp.scale.setScalar(cfg.s);
+          scene.add(grp);
+          skyClouds.push({
+            group: grp,
+            baseY: cfg.y,
+            baseScale: cfg.s,
+            speed: cfg.speed,
+            phase: idx * 0.9
+          });
+        });
+      }
+
+      // รถยนต์และรถรับ-ส่งนักเรียนวิ่งบนถนนลาดยางสาย 3004 หน้าโรงเรียน (ขับชิดซ้ายตามกฎจราจรไทย)
+      const carHeadlightMat = new THREE.MeshStandardMaterial({
+        color: 0xfef9c3,
+        emissive: 0xfef08a,
+        emissiveIntensity: 0.2,
+        roughness: 0.2
+      });
+      const carTaillightMat = new THREE.MeshStandardMaterial({
+        color: 0xfca5a5,
+        emissive: 0xef4444,
+        emissiveIntensity: 0.35,
+        roughness: 0.3
+      });
+      const carBeamMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false
+      });
+
+      const roadVehicles = [];
+      {
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 });
+        const bumperMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.25 });
+        const carGlassMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.15,
+          metalness: 0.45
+        });
+
+        const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
+        wheelGeo.rotateX(Math.PI / 2);
+        const rimGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8);
+        rimGeo.rotateX(Math.PI / 2);
+        const lightGeo = new THREE.BoxGeometry(0.12, 0.2, 0.28);
+        const beamGeo = new THREE.ConeGeometry(0.95, 3.6, 12, 1, true);
+        beamGeo.rotateZ(Math.PI / 2);
+
+        function buildTrafficVehicle(kind, bodyColorHex) {
+          const g = new THREE.Group();
+          const wheels = [];
+          const bodyMat = new THREE.MeshStandardMaterial({
+            color: bodyColorHex,
+            roughness: 0.38,
+            metalness: 0.18
+          });
+
+          const isVan = kind === "school_van";
+          const isPickup = kind === "pickup";
+          const bodyLen = isVan ? 4.1 : isPickup ? 4.0 : 3.5;
+          const bodyW = isVan ? 1.72 : 1.62;
+          const wheelX = isVan ? 1.25 : 1.05;
+          const wheelZ = bodyW / 2 - 0.04;
+
+          // ตัวถังหลักและกันชนหน้า-หลัง
+          const chassis = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, 0.68, bodyW), bodyMat);
+          chassis.position.y = 0.68;
+          chassis.castShadow = !isSoftwareGl;
+          g.add(chassis);
+
+          const bumper = new THREE.Mesh(new THREE.BoxGeometry(bodyLen + 0.14, 0.22, bodyW + 0.06), bumperMat);
+          bumper.position.y = 0.4;
+          g.add(bumper);
+
+          if (isVan) {
+            // รถตู้รับ-ส่งนักเรียนสีเหลือง + แถบกระจก + ป้ายบนหลังคา
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.72, bodyW - 0.06), bodyMat);
+            upper.position.y = 1.36;
+            upper.castShadow = !isSoftwareGl;
+            const winBand = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.46, bodyW - 0.01), carGlassMat);
+            winBand.position.y = 1.36;
+            const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, bodyW - 0.26), carGlassMat);
+            frontGlass.position.set(1.9, 1.36, 0);
+            const roofSign = new THREE.Mesh(
+              new THREE.BoxGeometry(0.95, 0.22, 0.7),
+              new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 })
+            );
+            roofSign.position.set(0.3, 1.82, 0);
+            g.add(upper, winBand, frontGlass, roofSign);
+          } else if (isPickup) {
+            // รถกระบะ (ห้องโดยสารหน้า + กระบะท้าย)
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.68, bodyW - 0.1), bodyMat);
+            cab.position.set(0.45, 1.34, 0);
+            cab.castShadow = !isSoftwareGl;
+            const cabWin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.44, bodyW - 0.04), carGlassMat);
+            cabWin.position.set(0.48, 1.34, 0);
+            const cargo = new THREE.Mesh(
+              new THREE.BoxGeometry(1.5, 0.18, bodyW - 0.34),
+              new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+            );
+            cargo.position.set(-1.15, 0.96, 0);
+            g.add(cab, cabWin, cargo);
+          } else {
+            // รถเก๋ง Low-Poly
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.58, bodyW - 0.14), bodyMat);
+            cabin.position.set(-0.1, 1.28, 0);
+            cabin.castShadow = !isSoftwareGl;
+            const cabinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.4, bodyW - 0.1), carGlassMat);
+            cabinGlass.position.set(-0.1, 1.26, 0);
+            g.add(cabin, cabinGlass);
+          }
+
+          // ล้อรถ 4 ล้อหมุนตามความเร็ว
+          [
+            [wheelX, -wheelZ],
+            [wheelX, wheelZ],
+            [-wheelX, -wheelZ],
+            [-wheelX, wheelZ]
+          ].forEach(([wx, wz]) => {
+            const wGroup = new THREE.Group();
+            const tire = new THREE.Mesh(wheelGeo, tireMat);
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            wGroup.add(tire, rim);
+            wGroup.position.set(wx, 0.34, wz);
+            g.add(wGroup);
+            wheels.push(wGroup);
+          });
+
+          // ไฟหน้าและไฟท้าย (สว่างขึ้นอัตโนมัติในเวลาเย็น-กลางคืน)
+          [-bodyW * 0.32, bodyW * 0.32].forEach((lz) => {
+            const hl = new THREE.Mesh(lightGeo, carHeadlightMat);
+            hl.position.set(bodyLen / 2 + 0.02, 0.65, lz);
+            const tl = new THREE.Mesh(lightGeo, carTaillightMat);
+            tl.position.set(-bodyLen / 2 - 0.02, 0.65, lz);
+            const beam = new THREE.Mesh(beamGeo, carBeamMat);
+            beam.position.set(bodyLen / 2 + 1.85, 0.58, lz);
+            beam.visible = false;
+            g.add(hl, tl, beam);
+          });
+
+          return { group: g, wheels };
+        }
+
+        // 5 คันบนถนนสาย 3004 (ฝั่ง +X ไปทาง อบต.ทุ่งค่าย อยู่เลนซ้ายด้านบน z=-34.7, ฝั่ง -X อยู่เลนซ้ายติดรั้วโรงเรียน z=-31.7)
+        const trafficSpecs = [
+          { kind: "school_van", color: 0xfacc15, x: -34, z: -34.7, dir: 1, speed: 7.4 },
+          { kind: "pickup", color: 0xf8fafc, x: 24, z: -34.7, dir: 1, speed: 7.4 },
+          { kind: "sedan", color: 0x0ea5e9, x: -38, z: -31.7, dir: -1, speed: 8.2 },
+          { kind: "sedan", color: 0xef4444, x: 0, z: -31.7, dir: -1, speed: 8.2 },
+          { kind: "school_van", color: 0xf59e0b, x: 38, z: -31.7, dir: -1, speed: 8.2 }
+        ];
+
+        trafficSpecs.forEach((spec) => {
+          const built = buildTrafficVehicle(spec.kind, spec.color);
+          built.group.position.set(spec.x, 0.13, spec.z);
+          built.group.rotation.y = spec.dir === 1 ? 0 : Math.PI;
+          campusGroup.add(built.group);
+          roadVehicles.push({
+            group: built.group,
+            wheels: built.wheels,
+            x: spec.x,
+            z: spec.z,
+            dir: spec.dir,
+            speed: spec.speed
+          });
+        });
+      }
+
+      /* ========================================================================
          ส่วนที่ 8: เส้นทางเดิน 3 มิติแบบเรืองแสงพร้อมลูกศรเคลื่อนไหว
          ======================================================================== */
       const routeGroup = new THREE.Group();
@@ -3197,10 +3480,18 @@
       let activeRouteCoords = [];
 
       function clearRouteVisuals() {
+        const disposedGeos = new Set();
+        const disposedMats = new Set();
         while (routeGroup.children.length > 0) {
           const child = routeGroup.children[0];
-          if (child.geometry) child.geometry.dispose();
-          if (child.material) child.material.dispose();
+          if (child.geometry && !disposedGeos.has(child.geometry)) {
+            disposedGeos.add(child.geometry);
+            child.geometry.dispose();
+          }
+          if (child.material && !disposedMats.has(child.material)) {
+            disposedMats.add(child.material);
+            child.material.dispose();
+          }
           routeGroup.remove(child);
         }
         routeArrows = [];
@@ -3302,8 +3593,9 @@
 
       function updateTimeOfDay(hour) {
         const h = ((hour % 24) + 24) % 24;
-        const hh = Math.floor(h);
-        const mm = Math.round((h - hh) * 60) % 60;
+        const totalMins = Math.round(h * 60) % 1440;
+        const hh = Math.floor(totalMins / 60);
+        const mm = totalMins % 60;
         document.getElementById("time-readout").textContent =
           `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} น.`;
 
@@ -3365,7 +3657,7 @@
         const angle = ((h - 6) / 12) * Math.PI;
         sunLight.position.set(Math.cos(angle) * 70, Math.max(18, sunElevation), 34);
 
-        // เปิด-ปิดแสงไฟหน้าต่างอาคารและเสาไฟถนน
+        // เปิด-ปิดแสงไฟหน้าต่างอาคาร เสาไฟถนน ไฟหน้ารถ และโทนสีก้อนเมฆตามเวลา
         windowMaterials.forEach((m) => {
           m.emissiveIntensity = nightFactor * 1.15;
         });
@@ -3375,12 +3667,36 @@
         nightPointLights.forEach((pl) => {
           pl.intensity = nightFactor * 18;
         });
+
+        carHeadlightMat.emissiveIntensity = 0.2 + nightFactor * 2.2;
+        carTaillightMat.emissiveIntensity = 0.35 + nightFactor * 1.5;
+        carBeamMat.opacity = nightFactor * 0.16;
+        roadVehicles.forEach((v) => {
+          v.group.traverse((ch) => {
+            if (ch.material === carBeamMat) ch.visible = nightFactor > 0.12;
+          });
+        });
+
+        if (h >= 5.5 && h < 9) {
+          cloudMat.color.setHex(0xffedd5).lerp(_skyDay, 0.12);
+          cloudMat.opacity = 0.88;
+        } else if (h >= 16.5 && h < 19.5) {
+          cloudMat.color.setHex(0xfed7aa).lerp(_skyNight, nightFactor * 0.55);
+          cloudMat.opacity = 0.88 - nightFactor * 0.28;
+        } else if (nightFactor > 0.5) {
+          cloudMat.color.setHex(0x475569);
+          cloudMat.opacity = 0.55;
+        } else {
+          cloudMat.color.setHex(0xffffff);
+          cloudMat.opacity = 0.92;
+        }
       }
 
       /* ========================================================================
          ส่วนที่ 10: ระบบโต้ตอบ การเลือกอาคาร กล้องเคลื่อนไหว และ Raycaster
          ======================================================================== */
       let selectedLocationId = null;
+      let selectedCustomTitle = null;
       let isTopDownView = false;
       let camAnimActive = false;
       const desiredCamPos = new THREE.Vector3().copy(OVERVIEW_CAM.pos);
@@ -3424,6 +3740,7 @@
         }
 
         selectedLocationId = id;
+        selectedCustomTitle = customTitle || null;
         const currObj = locationObjects[id];
         if (currObj && currObj.userData.highlightLines) {
           currObj.userData.highlightLines.visible = true;
@@ -3431,9 +3748,12 @@
         }
         locationLabels[id]?.classList.add("is-selected");
 
-        // อัปเดต Active ในเมนูซ้าย
+        // อัปเดต Active ในเมนูซ้ายให้ตรงเฉพาะอาคารหรือห้องที่เลือกจริง
         document.querySelectorAll(".nav-item-btn").forEach((btn) => {
-          btn.classList.toggle("is-active", btn.dataset.id === id);
+          const isMatch = customTitle
+            ? btn.dataset.roomName === customTitle
+            : btn.dataset.id === id && !btn.dataset.roomName;
+          btn.classList.toggle("is-active", Boolean(isMatch));
         });
 
         // เคลื่อนกล้องไปยังอาคาร/สถานที่
@@ -3475,6 +3795,20 @@
           noteEl.style.display = "block";
         } else {
           noteEl.style.display = "none";
+        }
+
+        // ซ่อนปุ่มนำทางไปยังประตูเดิมหากเลือกดูประตูทางเข้าเอง
+        const navG1Btn = document.getElementById("info-nav-gate1");
+        const navG2Btn = document.getElementById("info-nav-gate2");
+        navG1Btn.style.display = id === "gate1" ? "none" : "inline-flex";
+        navG2Btn.style.display = id === "gate2" ? "none" : "inline-flex";
+        document.querySelector(".info-card-foot").style.display =
+          id === "gate1" || id === "gate2" ? "none" : "flex";
+
+        // บนหน้าจอแท็บเล็ตแคบ พับเมนูอัตโนมัติไม่ให้บังการ์ดข้อมูล
+        if (window.innerWidth <= 960) {
+          document.getElementById("sidebar").classList.add("is-collapsed");
+          document.getElementById("btn-toggle-sidebar").setAttribute("aria-expanded", "false");
         }
 
         document.getElementById("info-card").classList.add("visible");
@@ -3547,7 +3881,12 @@
         miniCtx.fillRect(g1.x - 6, 24, 12, h - 55);
         miniCtx.fillRect(g2.x - 6, 24, 12, h - 75);
 
-        // ถนนสีรุ้ง
+        // ถนนภายในโรงเรียนแนวขวาง (โซนซ้าย สีฟ้าอ่อน) และถนนสีรุ้ง
+        const irStart = worldToMini(-37, 14);
+        const irEnd = worldToMini(-14, 14);
+        miniCtx.fillStyle = "#38bdf8";
+        miniCtx.fillRect(irStart.x, irStart.y - 6, irEnd.x - irStart.x, 12);
+
         const rbStart = worldToMini(-14, 14);
         const rbEnd = worldToMini(33, 14);
         const grad = miniCtx.createLinearGradient(rbStart.x, 0, rbEnd.x, 0);
@@ -3610,7 +3949,11 @@
         const nz = (e.clientY - rect.top) / rect.height;
         const wx = nx * 112 - 56;
         const wz = nz * 72 - 36;
-        flyCameraTo(new THREE.Vector3(wx, 34, wz + 28), new THREE.Vector3(wx, 1, wz));
+        if (isTopDownView) {
+          flyCameraTo(new THREE.Vector3(wx, 95, wz + 1.5), new THREE.Vector3(wx, 0, wz));
+        } else {
+          flyCameraTo(new THREE.Vector3(wx, 34, wz + 28), new THREE.Vector3(wx, 1, wz));
+        }
       });
 
       /* ========================================================================
@@ -3670,6 +4013,7 @@
             btn.type = "button";
             btn.className = "nav-item-btn";
             btn.dataset.id = rm.parentId;
+            btn.dataset.roomName = rm.name;
             btn.innerHTML = `
               <div class="nav-item-left">
                 <span class="nav-item-icon" style="background:#f1f5f9;color:#0f172a;">ห้อง</span>
@@ -3694,12 +4038,15 @@
         const selectEl = document.getElementById("route-dest-select");
         selectEl.innerHTML = "";
 
-        CAMPUS_LOCATIONS.filter((l) => l.id !== "gate1" && l.id !== "gate2").forEach((loc) => {
+        CAMPUS_LOCATIONS.forEach((loc) => {
           const opt = document.createElement("option");
           opt.value = loc.id;
           opt.textContent = `${loc.name} (${loc.category})`;
           selectEl.appendChild(opt);
         });
+        if (selectEl.options.length > 2) {
+          selectEl.selectedIndex = 2;
+        }
 
         [...ROOM_SHORTCUTS, ...EVENT_STATIONS].forEach((rm) => {
           const opt = document.createElement("option");
@@ -3753,6 +4100,8 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "nav-item-btn";
+          btn.dataset.id = m.id;
+          if (m.custom) btn.dataset.roomName = m.custom;
           btn.innerHTML = `
             <div class="nav-item-left">
               <span class="nav-item-icon" style="background:#fef9c3;color:#854d0e;">ค้น</span>
@@ -3810,12 +4159,22 @@
         let locId = destValue;
         let label = "";
         if (destValue.startsWith("room:")) {
-          const parts = destValue.split(":");
-          locId = parts[1];
-          label = parts[2];
+          const [, parsedId, ...rest] = destValue.split(":");
+          locId = parsedId;
+          label = rest.join(":");
         }
         const loc = CAMPUS_LOCATIONS.find((l) => l.id === locId);
         if (!loc) return;
+
+        if (selectedStartGate === loc.entranceNode) {
+          clearRouteVisuals();
+          selectLocation(loc.id, true, label || null);
+          document.getElementById("route-summary-title").textContent = `จุดเริ่มต้นและปลายทางอยู่บริเวณเดียวกัน`;
+          document.getElementById("route-summary-meta").innerHTML = `<span>ระยะทาง 0 เมตร</span><span>·</span><span>ถึงจุดหมายแล้ว</span>`;
+          document.getElementById("route-steps-list").innerHTML = `<div>1. ${NAV_NODES[loc.entranceNode].label}</div>`;
+          document.getElementById("route-summary-card").classList.add("visible");
+          return;
+        }
 
         const pathNodes = findShortestPathAStar(selectedStartGate, loc.entranceNode);
         if (pathNodes) {
@@ -3834,33 +4193,33 @@
       });
       document.getElementById("btn-clear-route").addEventListener("click", clearRouteVisuals);
 
-      // ปุ่มนำทางด่วนบนการ์ดข้อมูลสถานที่
-      document.getElementById("info-nav-gate1").addEventListener("click", () => {
-        if (!selectedLocationId) return;
-        selectedStartGate = "n_gate1";
-        gate1Btn.classList.add("is-active");
-        gate2Btn.classList.remove("is-active");
+      // ปุ่มนำทางด่วนบนการ์ดข้อมูลสถานที่ (รองรับทั้งอาคารและห้องย่อย)
+      function navigateFromQuickButton(gateNode) {
+        if (!selectedLocationId || selectedLocationId === "gate1" && gateNode === "n_gate1" || selectedLocationId === "gate2" && gateNode === "n_gate2") return;
+        selectedStartGate = gateNode;
+        gate1Btn.classList.toggle("is-active", gateNode === "n_gate1");
+        gate2Btn.classList.toggle("is-active", gateNode === "n_gate2");
         tabRoute.click();
-        document.getElementById("route-dest-select").value = selectedLocationId;
-        triggerRouteTo(selectedLocationId);
-      });
-      document.getElementById("info-nav-gate2").addEventListener("click", () => {
-        if (!selectedLocationId) return;
-        selectedStartGate = "n_gate2";
-        gate2Btn.classList.add("is-active");
-        gate1Btn.classList.remove("is-active");
-        tabRoute.click();
-        document.getElementById("route-dest-select").value = selectedLocationId;
-        triggerRouteTo(selectedLocationId);
-      });
+
+        const destSelect = document.getElementById("route-dest-select");
+        const candidateVal = selectedCustomTitle ? `room:${selectedLocationId}:${selectedCustomTitle}` : selectedLocationId;
+        const hasOpt = Array.from(destSelect.options).some((o) => o.value === candidateVal);
+        const finalVal = hasOpt ? candidateVal : selectedLocationId;
+        destSelect.value = finalVal;
+        triggerRouteTo(finalVal);
+      }
+
+      document.getElementById("info-nav-gate1").addEventListener("click", () => navigateFromQuickButton("n_gate1"));
+      document.getElementById("info-nav-gate2").addEventListener("click", () => navigateFromQuickButton("n_gate2"));
 
       document.getElementById("info-close").addEventListener("click", () => {
         document.getElementById("info-card").classList.remove("visible");
       });
 
       // ปุ่มเครื่องมือส่วนหัว
-      document.getElementById("btn-toggle-sidebar").addEventListener("click", () => {
-        document.getElementById("sidebar").classList.toggle("is-collapsed");
+      document.getElementById("btn-toggle-sidebar").addEventListener("click", (e) => {
+        const collapsed = document.getElementById("sidebar").classList.toggle("is-collapsed");
+        e.currentTarget.setAttribute("aria-expanded", String(!collapsed));
       });
 
       document.getElementById("btn-overview").addEventListener("click", () => {
@@ -3931,6 +4290,7 @@
       // พับเมนูอัตโนมัติบนหน้าจอมือถือเริ่มต้น เพื่อให้เห็นพื้นที่ 3 มิติเต็มตา
       if (window.innerWidth <= 768) {
         document.getElementById("sidebar").classList.add("is-collapsed");
+        document.getElementById("btn-toggle-sidebar").setAttribute("aria-expanded", "false");
       }
 
       /* ========================================================================
@@ -3945,12 +4305,21 @@
         renderer.compile(scene, camera);
       }
 
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          helpModal.classList.remove("open");
+          document.getElementById("info-card").classList.remove("visible");
+        }
+      });
+
       function animateFrame() {
         const dt = Math.min(clock.getDelta(), 0.08);
-        const elapsed = clock.getElapsedTime();
+        const elapsed = clock.elapsedTime;
 
-        // เคลื่อนกล้องแบบนุ่มนวล (Exponential Damping)
+        // เคลื่อนกล้องแบบนุ่มนวล (ระงับ autoRotate ชั่วคราวขณะเคลื่อนกล้องเพื่อไม่ให้ตีกัน)
+        const wasAutoRotating = controls.autoRotate;
         if (camAnimActive) {
+          controls.autoRotate = false;
           camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamPos.x, 5.5, dt);
           camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamPos.y, 5.5, dt);
           camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamPos.z, 5.5, dt);
@@ -3984,17 +4353,49 @@
         if (activeRouteCurve && routeArrows.length > 0) {
           routeArrows.forEach((arrow) => {
             const t = (arrow.userData.offset + elapsed * 0.14) % 1;
-            const nextT = Math.min(1, t + 0.02);
             activeRouteCurve.getPointAt(t, _tmpPt);
-            activeRouteCurve.getPointAt(nextT, _tmpNext);
+            activeRouteCurve.getTangentAt(t, _tmpNext);
             arrow.position.copy(_tmpPt);
             arrow.position.y += 0.35;
-            _tmpNext.y = arrow.position.y;
-            arrow.lookAt(_tmpNext);
+            _tmpNext.y = 0;
+            if (_tmpNext.lengthSq() > 1e-6) {
+              _tmpNext.normalize();
+              arrow.lookAt(arrow.position.x + _tmpNext.x, arrow.position.y, arrow.position.z + _tmpNext.z);
+            }
           });
         }
 
+        // แอนิเมชันก้อนเมฆลอยช้า ๆ บนท้องฟ้า
+        for (let i = 0; i < skyClouds.length; i++) {
+          const c = skyClouds[i];
+          c.group.position.x += c.speed * dt;
+          if (c.group.position.x > 88) c.group.position.x = -88;
+          c.group.position.y = c.baseY + Math.sin(elapsed * 0.55 + c.phase) * 0.38;
+          const edgeDist = 88 - Math.abs(c.group.position.x);
+          const edgeScale = edgeDist < 10 ? Math.max(0.01, edgeDist / 10) : 1;
+          c.group.scale.setScalar(c.baseScale * edgeScale);
+        }
+
+        // แอนิเมชันรถยนต์วิ่งบนถนนสาย 3004 หน้าโรงเรียน
+        for (let i = 0; i < roadVehicles.length; i++) {
+          const v = roadVehicles[i];
+          v.x += v.dir * v.speed * dt;
+          if (v.x > 57) v.x = -57;
+          else if (v.x < -57) v.x = 57;
+          v.group.position.x = v.x;
+
+          const roadEdge = 57 - Math.abs(v.x);
+          const fadeScale = roadEdge < 3.5 ? Math.max(0.01, roadEdge / 3.5) : 1;
+          v.group.scale.setScalar(fadeScale);
+
+          const wheelSpin = (v.speed * dt) / 0.34;
+          for (let w = 0; w < v.wheels.length; w++) {
+            v.wheels[w].rotation.z -= wheelSpin;
+          }
+        }
+
         controls.update();
+        controls.autoRotate = wasAutoRotating;
         renderer.render(scene, camera);
         labelRenderer.render(scene, camera);
 
@@ -4005,17 +4406,25 @@
         }
       }
 
-      // การรอคำสั่งวาดบน Software WebGL เพื่อไม่ให้ค้างเบราว์เซอร์
+      // การรอคำสั่งวาดบน Software WebGL เพื่อไม่ให้ค้างเบราว์เซอร์ (รองรับทั้ง WebGL1/WebGL2)
       function afterDraw(cb) {
         const gl = renderer.getContext();
+        if (!gl || typeof gl.fenceSync !== "function") {
+          setTimeout(cb, 80);
+          return;
+        }
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (!sync) {
+          setTimeout(cb, 80);
+          return;
+        }
         gl.flush();
         const poll = () => {
-          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          const state = gl.getSyncParameter(sync, gl.SYNC_STATUS);
           if (state === gl.UNSIGNALED) {
             setTimeout(poll, 5);
           } else {
-            if (sync) gl.deleteSync(sync);
+            gl.deleteSync(sync);
             setTimeout(cb, 80);
           }
         };
