@@ -1,0 +1,4035 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>แผนที่โรงเรียนบ้านทุ่งค่าย 3 มิติ | Ban Thung Khai School</title>
+    <meta
+      name="description"
+      content="เว็บแอปพลิเคชันแผนที่โรงเรียน 3 มิติแบบโต้ตอบได้ โรงเรียนบ้านทุ่งค่าย อำเภอย่านตาขาว จังหวัดตรัง สำนักงานเขตพื้นที่การศึกษาประถมศึกษาตรัง เขต 1"
+    />
+    <meta property="og:title" content="แผนที่โรงเรียนบ้านทุ่งค่าย 3 มิติ" />
+    <meta
+      property="og:description"
+      content="Interactive 3D Campus Map - โรงเรียนบ้านทุ่งค่าย อำเภอย่านตาขาว จังหวัดตรัง"
+    />
+    <meta property="og:type" content="website" />
+
+    <!-- ฟอนต์ภาษาไทย Kanit และ Sarabun จาก Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      /* ==========================================================================
+         1. ตัวแปรสีและระบบธีมหลัก (โทนสีเหลือง ดำ ขาว ผสมเขียวและฟ้า)
+         ========================================================================== */
+      :root {
+        --bg-canvas: #dbeafe;
+        --surface-primary: rgba(255, 255, 255, 0.96);
+        --surface-secondary: #f8fafc;
+        --surface-dark: #111827;
+        --surface-dark-soft: #1f2937;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-muted: #64748b;
+        --border-hairline: rgba(15, 23, 42, 0.1);
+        --accent-gold: #eab308;
+        --accent-gold-bright: #facc15;
+        --accent-gold-soft: #fef9c3;
+        --accent-green: #10b981;
+        --accent-blue: #0284c7;
+        --accent-blue-soft: #e0f2fe;
+        --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.14);
+        --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.08);
+        --header-height: 68px;
+        --sidebar-width: 332px;
+        --radius-lg: 14px;
+        --radius-md: 10px;
+        --radius-sm: 7px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Sarabun", sans-serif;
+        color: var(--text-primary);
+        background: var(--bg-canvas);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1,
+      h2,
+      h3,
+      .font-display {
+        font-family: "Kanit", sans-serif;
+      }
+
+      button,
+      input,
+      select {
+        font-family: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--accent-blue);
+        outline-offset: 2px;
+      }
+
+      /* ==========================================================================
+         2. พื้นที่แสดงผล 3 มิติ (เต็มหน้าจอเป็นองค์ประกอบหลัก)
+         ========================================================================== */
+      #viewport-container {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 100%);
+      }
+
+      #webgl-mount {
+        width: 100%;
+        height: 100%;
+        position: relative;
+      }
+
+      #webgl-mount canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      #label-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      /* ป้ายชื่ออาคารภาษาไทยลอยเหนือโมเดล 3 มิติ */
+      .campus-label-3d {
+        pointer-events: auto;
+        cursor: pointer;
+        user-select: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: rgba(17, 24, 39, 0.9);
+        color: #ffffff;
+        border: 1.5px solid rgba(250, 204, 21, 0.75);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        font-family: "Kanit", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.25;
+        white-space: nowrap;
+        transform: translate(-50%, -100%);
+        transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+      }
+
+      .campus-label-3d:hover {
+        background: #0f172a;
+        border-color: #facc15;
+        transform: translate(-50%, -112%) scale(1.05);
+      }
+
+      .campus-label-3d.is-selected {
+        background: #eab308;
+        color: #111827;
+        border-color: #111827;
+        font-weight: 700;
+      }
+
+      .campus-label-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: #facc15;
+        color: #111827;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .campus-label-3d.is-selected .campus-label-num {
+        background: #111827;
+        color: #facc15;
+      }
+
+      .labels-hidden .campus-label-3d {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* ==========================================================================
+         3. ส่วนหัวเว็บไซต์ (Header Bar)
+         ========================================================================== */
+      .app-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--header-height);
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 18px;
+        background: var(--surface-dark);
+        color: #ffffff;
+        border-bottom: 3px solid var(--accent-gold-bright);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .sidebar-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease;
+      }
+
+      .sidebar-toggle-btn:hover {
+        background: rgba(250, 204, 21, 0.2);
+        border-color: var(--accent-gold-bright);
+      }
+
+      .school-crest {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: #ffffff;
+        padding: 2px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1.5px solid var(--accent-gold-bright);
+      }
+
+      .brand-titles {
+        min-width: 0;
+      }
+
+      .brand-titles h1 {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.15;
+        color: var(--accent-gold-bright);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .brand-subline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        color: #cbd5e1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+      }
+
+      .brand-subline strong {
+        color: #f8fafc;
+        font-weight: 600;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .hdr-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #f8fafc;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .hdr-btn:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .hdr-btn.is-active {
+        background: var(--accent-gold-bright);
+        color: #111827;
+        border-color: var(--accent-gold-bright);
+        font-weight: 600;
+      }
+
+      .hdr-btn svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      /* ==========================================================================
+         4. เมนูนำทางด้านซ้าย (Modern Collapsible Sidebar)
+         ========================================================================== */
+      .sidebar {
+        position: fixed;
+        top: calc(var(--header-height) + 12px);
+        left: 12px;
+        bottom: 12px;
+        width: var(--sidebar-width);
+        z-index: 30;
+        background: var(--surface-primary);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+      }
+
+      .sidebar.is-collapsed {
+        transform: translateX(calc(-100% - 24px));
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .sidebar-top {
+        padding: 14px 14px 10px;
+        border-bottom: 1px solid var(--border-hairline);
+        background: #ffffff;
+      }
+
+      /* ช่องค้นหาภาษาไทย */
+      .search-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .search-wrap svg.search-ico {
+        position: absolute;
+        left: 11px;
+        width: 16px;
+        height: 16px;
+        color: var(--text-muted);
+        pointer-events: none;
+      }
+
+      #search-input {
+        width: 100%;
+        height: 40px;
+        padding: 0 34px 0 36px;
+        border-radius: var(--radius-md);
+        border: 1.5px solid #cbd5e1;
+        background: var(--surface-secondary);
+        font-size: 14px;
+        color: var(--text-primary);
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+
+      #search-input:focus {
+        border-color: var(--accent-blue);
+        background: #ffffff;
+        outline: none;
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 8px;
+        width: 24px;
+        height: 24px;
+        border: none;
+        border-radius: 50%;
+        background: #e2e8f0;
+        color: #334155;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      .search-clear.visible {
+        display: inline-flex;
+      }
+
+      /* แท็บสลับระหว่าง "สำรวจสถานที่" และ "นำทางเส้นทาง" */
+      .sidebar-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        margin-top: 10px;
+        padding: 4px;
+        background: #f1f5f9;
+        border-radius: var(--radius-md);
+      }
+
+      .sidebar-tab-btn {
+        height: 34px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: "Kanit", sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .sidebar-tab-btn.is-active {
+        background: #ffffff;
+        color: var(--text-primary);
+        font-weight: 600;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+      }
+
+      .sidebar-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 14px 16px;
+      }
+
+      .sidebar-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      .sidebar-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+      }
+
+      /* รายการผลลัพธ์การค้นหาแบบทันที */
+      .search-results-box {
+        display: none;
+        margin-bottom: 12px;
+      }
+
+      .search-results-box.active {
+        display: block;
+      }
+
+      .search-result-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+
+      /* หมวดหมู่เมนูนำทาง */
+      .nav-category {
+        margin-bottom: 14px;
+      }
+
+      .nav-cat-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 4px;
+        font-family: "Kanit", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border-hairline);
+        margin-bottom: 6px;
+      }
+
+      .nav-cat-count {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .nav-items-list {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .nav-item-btn {
+        width: 100%;
+        text-align: left;
+        border: 1px solid transparent;
+        background: transparent;
+        border-radius: var(--radius-sm);
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        cursor: pointer;
+        color: var(--text-primary);
+        transition: background-color 0.14s ease, border-color 0.14s ease;
+      }
+
+      .nav-item-btn:hover {
+        background: #f1f5f9;
+      }
+
+      .nav-item-btn.is-active {
+        background: var(--accent-gold-soft);
+        border-color: var(--accent-gold);
+        font-weight: 600;
+      }
+
+      .nav-item-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+
+      .nav-item-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 13px;
+        font-weight: 700;
+        font-family: "Kanit", sans-serif;
+      }
+
+      .nav-item-text {
+        min-width: 0;
+      }
+
+      .nav-item-title {
+        font-size: 13.5px;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .nav-item-sub {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .nav-item-arrow {
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      /* แผงระบบนำทาง A* (Route Finder) */
+      .route-panel {
+        display: none;
+      }
+
+      .route-panel.active {
+        display: block;
+      }
+
+      .form-group {
+        margin-bottom: 12px;
+      }
+
+      .form-label {
+        display: block;
+        font-family: "Kanit", sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        margin-bottom: 5px;
+      }
+
+      .form-select {
+        width: 100%;
+        height: 40px;
+        padding: 0 10px;
+        border-radius: var(--radius-sm);
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: var(--text-primary);
+        font-size: 13.5px;
+      }
+
+      .gate-radio-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .gate-choice-btn {
+        height: 42px;
+        border-radius: var(--radius-sm);
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: var(--text-primary);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.14s ease;
+      }
+
+      .gate-choice-btn.is-active {
+        border-color: var(--accent-blue);
+        background: var(--accent-blue-soft);
+        color: #0369a1;
+      }
+
+      .route-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .btn-primary {
+        flex: 1;
+        height: 40px;
+        border: none;
+        border-radius: var(--radius-sm);
+        background: var(--accent-blue);
+        color: #ffffff;
+        font-family: "Kanit", sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 0.15s ease;
+      }
+
+      .btn-primary:hover {
+        background: #0369a1;
+      }
+
+      .btn-secondary {
+        height: 40px;
+        padding: 0 14px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: var(--radius-sm);
+        background: #ffffff;
+        color: var(--text-secondary);
+        font-family: "Kanit", sans-serif;
+        font-size: 13.5px;
+        cursor: pointer;
+      }
+
+      .btn-secondary:hover {
+        background: #f1f5f9;
+      }
+
+      .route-summary-card {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: var(--radius-md);
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        display: none;
+      }
+
+      .route-summary-card.visible {
+        display: block;
+      }
+
+      .route-summary-title {
+        font-family: "Kanit", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        color: #065f46;
+        margin-bottom: 4px;
+      }
+
+      .route-summary-meta {
+        font-size: 12.5px;
+        color: #047857;
+        display: flex;
+        gap: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .route-steps-list {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed #6ee7b7;
+        font-size: 12.5px;
+        color: #064e3b;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      /* ==========================================================================
+         5. แถบปรับเวลากลางวัน–กลางคืน ด้านขวา (00.00 - 24.00 น.)
+         ========================================================================== */
+      .time-widget {
+        position: fixed;
+        top: calc(var(--header-height) + 12px);
+        right: 12px;
+        z-index: 28;
+        width: 224px;
+        padding: 12px 14px;
+        border-radius: var(--radius-lg);
+        background: var(--surface-primary);
+        border: 1px solid var(--border-hairline);
+        box-shadow: var(--shadow-card);
+      }
+
+      .time-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+
+      .time-title {
+        font-family: "Kanit", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .time-readout {
+        font-family: "Kanit", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--accent-blue);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .time-period-text {
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-bottom: 8px;
+      }
+
+      #time-slider {
+        width: 100%;
+        accent-color: var(--accent-gold);
+        cursor: pointer;
+      }
+
+      .time-presets {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin-top: 8px;
+      }
+
+      .time-preset-btn {
+        height: 28px;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: #f8fafc;
+        color: var(--text-secondary);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+
+      .time-preset-btn:hover {
+        background: #f1f5f9;
+      }
+
+      .time-preset-btn.is-active {
+        background: var(--surface-dark);
+        color: var(--accent-gold-bright);
+        border-color: var(--surface-dark);
+      }
+
+      /* ==========================================================================
+         6. แผนที่ย่อ (Mini Map) มุมขวาล่าง
+         ========================================================================== */
+      .minimap-card {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        z-index: 28;
+        width: 224px;
+        padding: 10px;
+        border-radius: var(--radius-lg);
+        background: var(--surface-primary);
+        border: 1px solid var(--border-hairline);
+        box-shadow: var(--shadow-card);
+      }
+
+      .minimap-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+        font-family: "Kanit", sans-serif;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .minimap-compass {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      #minimap-canvas {
+        display: block;
+        width: 100%;
+        height: 132px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ecfccb;
+        cursor: pointer;
+      }
+
+      /* ==========================================================================
+         7. หน้าต่างข้อมูลอาคาร/สถานที่ที่เลือก (Detail Card)
+         ========================================================================== */
+      .info-card {
+        position: fixed;
+        left: calc(var(--sidebar-width) + 24px);
+        bottom: 12px;
+        z-index: 29;
+        width: min(390px, calc(100vw - 260px));
+        max-height: calc(100vh - var(--header-height) - 24px);
+        background: var(--surface-primary);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transform: translateY(18px);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+      }
+
+      .info-card.visible {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .sidebar.is-collapsed ~ .info-card {
+        left: 12px;
+      }
+
+      .info-card-head {
+        padding: 13px 16px;
+        background: var(--surface-dark);
+        color: #ffffff;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .info-card-kicker {
+        font-size: 11.5px;
+        color: var(--accent-gold-bright);
+        font-weight: 600;
+      }
+
+      .info-card-title {
+        font-family: "Kanit", sans-serif;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.25;
+        margin-top: 2px;
+      }
+
+      .info-close-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .info-card-body {
+        padding: 14px 16px;
+        overflow-y: auto;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--text-secondary);
+      }
+
+      .info-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 12.5px;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .info-rooms-title {
+        font-family: "Kanit", sans-serif;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin: 10px 0 6px;
+      }
+
+      .info-rooms-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 6px;
+      }
+
+      .room-entry {
+        padding: 6px 9px;
+        border-radius: 7px;
+        background: var(--surface-secondary);
+        border: 1px solid #e2e8f0;
+        font-size: 12.5px;
+        color: var(--text-primary);
+      }
+
+      .room-entry small {
+        display: block;
+        color: var(--text-muted);
+        font-size: 11px;
+      }
+
+      .info-note {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #fefce8;
+        border: 1px solid #fde047;
+        font-size: 12px;
+        color: #854d0e;
+      }
+
+      .info-card-foot {
+        padding: 10px 16px;
+        border-top: 1px solid var(--border-hairline);
+        background: #f8fafc;
+        display: flex;
+        gap: 8px;
+      }
+
+      /* ==========================================================================
+         8. หน้าต่างคำแนะนำการควบคุม (Help Modal)
+         ========================================================================== */
+      .help-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgba(15, 23, 42, 0.55);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+
+      .help-modal-backdrop.open {
+        display: flex;
+      }
+
+      .help-modal {
+        width: 100%;
+        max-width: 440px;
+        background: #ffffff;
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+      }
+
+      .help-modal-head {
+        padding: 14px 18px;
+        background: var(--surface-dark);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .help-modal-head h2 {
+        font-size: 16px;
+        color: var(--accent-gold-bright);
+      }
+
+      .help-modal-body {
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 13.5px;
+      }
+
+      .help-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .help-row strong {
+        color: var(--text-primary);
+      }
+
+      /* ==========================================================================
+         9. การรองรับหน้าจอมือถือและแท็บเล็ต (Responsive Breakpoints)
+         ========================================================================== */
+      @media (max-width: 1024px) {
+        :root {
+          --sidebar-width: 295px;
+        }
+        .hdr-btn span.btn-label {
+          display: none;
+        }
+        .hdr-btn {
+          padding: 0 9px;
+        }
+      }
+
+      @media (max-width: 768px) {
+        :root {
+          --header-height: 58px;
+        }
+        .brand-subline {
+          display: none;
+        }
+        .brand-titles h1 {
+          font-size: 15px;
+        }
+        .school-crest {
+          width: 36px;
+          height: 36px;
+        }
+        .sidebar {
+          width: calc(100vw - 24px);
+          max-width: 340px;
+        }
+        .time-widget {
+          width: 176px;
+          padding: 9px 11px;
+        }
+        .minimap-card {
+          display: none;
+        }
+        .info-card {
+          left: 12px !important;
+          right: 12px;
+          width: auto;
+          max-height: 46vh;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- พื้นที่แสดงผล 3 มิติหลัก -->
+    <div id="viewport-container">
+      <div id="webgl-mount"></div>
+      <div id="label-layer"></div>
+    </div>
+
+    <!-- ส่วนหัวเว็บไซต์ -->
+    <header class="app-header">
+      <div class="brand-lockup">
+        <button
+          id="btn-toggle-sidebar"
+          class="sidebar-toggle-btn"
+          type="button"
+          title="เปิด/ปิดเมนูนำทาง"
+          aria-label="เปิด/ปิดเมนูนำทาง"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+            <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" />
+          </svg>
+        </button>
+
+        <!-- พื้นที่แสดงตราสัญลักษณ์โรงเรียนบ้านทุ่งค่าย (SVG จำลองตราประจำโรงเรียน) -->
+        <div class="school-crest" title="ตราประจำโรงเรียนบ้านทุ่งค่าย">
+          <svg viewBox="0 0 100 100" width="38" height="38" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" fill="#facc15" stroke="#111827" stroke-width="4" />
+            <g stroke="#111827" stroke-width="2.2">
+              <line x1="50" y1="6" x2="50" y2="20" />
+              <line x1="30" y1="11" x2="36" y2="23" />
+              <line x1="70" y1="11" x2="64" y2="23" />
+              <line x1="15" y1="26" x2="27" y2="33" />
+              <line x1="85" y1="26" x2="73" y2="33" />
+            </g>
+            <circle cx="50" cy="52" r="26" fill="#111827" stroke="#facc15" stroke-width="2" />
+            <text
+              x="50"
+              y="58"
+              text-anchor="middle"
+              fill="#facc15"
+              font-family="Kanit, sans-serif"
+              font-size="18"
+              font-weight="700"
+            >
+              ทค
+            </text>
+            <text
+              x="50"
+              y="88"
+              text-anchor="middle"
+              fill="#111827"
+              font-family="Kanit, sans-serif"
+              font-size="8.5"
+              font-weight="700"
+            >
+              โรงเรียนบ้านทุ่งค่าย
+            </text>
+          </svg>
+        </div>
+
+        <div class="brand-titles">
+          <h1>แผนที่โรงเรียนบ้านทุ่งค่าย 3 มิติ</h1>
+          <div class="brand-subline">
+            <strong>BAN THUNG KHAI SCHOOL</strong>
+            <span aria-hidden="true">·</span>
+            <span>INTERACTIVE 3D CAMPUS MAP</span>
+            <span aria-hidden="true">·</span>
+            <span>สำนักงานเขตพื้นที่การศึกษาประถมศึกษาตรัง เขต 1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-overview" class="hdr-btn" type="button" title="กลับสู่มุมมองภาพรวม">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+          </svg>
+          <span class="btn-label">ภาพรวม</span>
+        </button>
+        <button id="btn-view-mode" class="hdr-btn" type="button" title="สลับมุมมอง 3 มิติ และมุมมองแผนผังด้านบน">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+          </svg>
+          <span class="btn-label" id="view-mode-text">มุมมอง 3 มิติ</span>
+        </button>
+        <button id="btn-labels" class="hdr-btn is-active" type="button" title="เปิด-ปิดป้ายชื่อสถานที่">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+            <circle cx="7" cy="7" r="1.5" />
+          </svg>
+          <span class="btn-label">ป้ายชื่อ</span>
+        </button>
+        <button id="btn-autorotate" class="hdr-btn" type="button" title="หมุนแผนที่อัตโนมัติสำหรับการนำเสนอ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span class="btn-label">หมุนอัตโนมัติ</span>
+        </button>
+        <button id="btn-fullscreen" class="hdr-btn" type="button" title="แสดงผลเต็มหน้าจอ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+          </svg>
+          <span class="btn-label">เต็มจอ</span>
+        </button>
+        <button id="btn-help" class="hdr-btn" type="button" title="คำแนะนำการควบคุมแผนที่">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- เมนูนำทางด้านซ้าย -->
+    <aside id="sidebar" class="sidebar" aria-label="เมนูนำทางสถานที่ในโรงเรียน">
+      <div class="sidebar-top">
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="ค้นหาอาคาร หรือชื่อห้อง (เช่น คอมพิวเตอร์, ป.1)..."
+            autocomplete="off"
+          />
+          <button id="search-clear" class="search-clear" type="button" aria-label="ล้างคำค้นหา">✕</button>
+        </div>
+
+        <div class="sidebar-tabs" role="tablist">
+          <button id="tab-explore" class="sidebar-tab-btn is-active" type="button" role="tab" aria-selected="true">
+            สถานที่ทั้งหมด
+          </button>
+          <button id="tab-route" class="sidebar-tab-btn" type="button" role="tab" aria-selected="false">
+            นำทางเส้นทาง
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- ผลการค้นหาทันที -->
+        <div id="search-results-box" class="search-results-box">
+          <div id="search-result-meta" class="search-result-meta"></div>
+          <div id="search-results-list" class="nav-items-list"></div>
+        </div>
+
+        <!-- รายการหมวดหมู่สถานที่ -->
+        <div id="explore-panel"></div>
+
+        <!-- แผงระบบค้นหาเส้นทางเดิน A* -->
+        <div id="route-panel" class="route-panel">
+          <div class="form-group">
+            <label class="form-label">จุดเริ่มต้น (ประตูทางเข้า)</label>
+            <div class="gate-radio-grid">
+              <button id="start-gate-1" class="gate-choice-btn is-active" type="button">ประตูทางเข้าที่ 1</button>
+              <button id="start-gate-2" class="gate-choice-btn" type="button">ประตูทางเข้าที่ 2</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="route-dest-select">สถานที่ปลายทางภายในโรงเรียน</label>
+            <select id="route-dest-select" class="form-select"></select>
+          </div>
+
+          <div class="route-actions">
+            <button id="btn-find-route" class="btn-primary" type="button">แสดงเส้นทางเดิน</button>
+            <button id="btn-clear-route" class="btn-secondary" type="button">ล้างเส้นทาง</button>
+          </div>
+
+          <div id="route-summary-card" class="route-summary-card">
+            <div id="route-summary-title" class="route-summary-title">เส้นทางแนะนำ</div>
+            <div id="route-summary-meta" class="route-summary-meta"></div>
+            <div id="route-steps-list" class="route-steps-list"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- หน้าต่างข้อมูลรายละเอียดสถานที่ที่เลือก -->
+    <section id="info-card" class="info-card" aria-live="polite">
+      <div class="info-card-head">
+        <div>
+          <div id="info-kicker" class="info-card-kicker"></div>
+          <h2 id="info-title" class="info-card-title"></h2>
+        </div>
+        <button id="info-close" class="info-close-btn" type="button" aria-label="ปิดหน้าต่างข้อมูล">✕</button>
+      </div>
+      <div class="info-card-body">
+        <div id="info-meta" class="info-meta-row"></div>
+        <p id="info-desc"></p>
+        <div id="info-rooms-section">
+          <div class="info-rooms-title">รายชื่อห้องและพื้นที่ภายใน</div>
+          <div id="info-rooms-list" class="info-rooms-list"></div>
+        </div>
+        <div id="info-note" class="info-note" style="display: none"></div>
+      </div>
+      <div class="info-card-foot">
+        <button id="info-nav-gate1" class="btn-primary" type="button">นำทางจากประตู 1</button>
+        <button id="info-nav-gate2" class="btn-secondary" type="button">จากประตู 2</button>
+      </div>
+    </section>
+
+    <!-- แถบปรับเวลากลางวันและกลางคืน (00.00 - 24.00 น.) -->
+    <section class="time-widget" aria-label="ปรับช่วงเวลาแสงกลางวันและกลางคืน">
+      <div class="time-header">
+        <span class="time-title">ช่วงเวลาโรงเรียน</span>
+        <span id="time-readout" class="time-readout">10:00 น.</span>
+      </div>
+      <div id="time-period-text" class="time-period-text">กลางวัน · ท้องฟ้าแจ่มใส</div>
+      <input id="time-slider" type="range" min="0" max="24" step="0.25" value="10" aria-label="เลื่อนเวลา 00.00 ถึง 24.00 น." />
+      <div class="time-presets">
+        <button class="time-preset-btn" data-hour="7" type="button">เช้า</button>
+        <button class="time-preset-btn is-active" data-hour="10" type="button">กลางวัน</button>
+        <button class="time-preset-btn" data-hour="17.5" type="button">เย็น</button>
+        <button class="time-preset-btn" data-hour="21" type="button">กลางคืน</button>
+      </div>
+    </section>
+
+    <!-- แผนที่ย่อ (Mini Map) มุมขวาล่าง -->
+    <section class="minimap-card" aria-label="แผนที่ย่อภาพรวมโรงเรียน">
+      <div class="minimap-head">
+        <span>แผนที่ย่อ (ผังหลัก)</span>
+        <span class="minimap-compass">↑ ด้านหน้า (สาย 3004)</span>
+      </div>
+      <canvas id="minimap-canvas" width="400" height="260" title="คลิกบนแผนที่ย่อเพื่อเลื่อนมุมมอง"></canvas>
+    </section>
+
+    <!-- หน้าต่างคำแนะนำการควบคุมแผนที่ -->
+    <div id="help-modal-backdrop" class="help-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="help-modal">
+        <div class="help-modal-head">
+          <h2 id="help-title">คำแนะนำการควบคุมแผนที่ 3 มิติ</h2>
+          <button id="help-close" class="info-close-btn" type="button" aria-label="ปิดหน้าต่างคำแนะนำ">✕</button>
+        </div>
+        <div class="help-modal-body">
+          <div class="help-row">
+            <strong>หมุนมุมมอง 360°</strong>
+            <span>คลิกซ้ายค้างแล้วลาก (หรือใช้นิ้วเดียวลาก)</span>
+          </div>
+          <div class="help-row">
+            <strong>เลื่อนตำแหน่งแผนที่</strong>
+            <span>คลิกขวาค้างแล้วลาก (หรือใช้ 2 นิ้วลาก)</span>
+          </div>
+          <div class="help-row">
+            <strong>ซูมเข้า - ซูมออก</strong>
+            <span>หมุนลูกกลิ้งเมาส์ (หรือถ่าง-หุบ 2 นิ้ว)</span>
+          </div>
+          <div class="help-row">
+            <strong>ดูข้อมูลอาคาร</strong>
+            <span>คลิกที่ตัวอาคาร 3 มิติ หรือป้ายชื่อภาษาไทย</span>
+          </div>
+          <div class="help-row" style="border-bottom: none; padding-bottom: 0">
+            <strong>นำทางภายในโรงเรียน</strong>
+            <span>เลือกแท็บ "นำทางเส้นทาง" ด้านซ้าย แล้วเลือกประตูและจุดหมาย</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         สคริปต์หลัก: ข้อมูลผังโรงเรียน โมเดล Three.js ระบบค้นหา และ A* Pathfinding
+         ======================================================================== -->
+    <script type="module">
+      import * as THREE from "https://esm.sh/three@0.169.0";
+      import { OrbitControls } from "https://esm.sh/three@0.169.0/examples/jsm/controls/OrbitControls.js";
+      import { CSS2DRenderer, CSS2DObject } from "https://esm.sh/three@0.169.0/examples/jsm/renderers/CSS2DRenderer.js";
+      import { RoomEnvironment } from "https://esm.sh/three@0.169.0/examples/jsm/environments/RoomEnvironment.js";
+
+      /* ========================================================================
+         ส่วนที่ 1: โครงสร้างข้อมูลอาคาร สถานที่ และห้องเรียน (แก้ไขเพิ่มเติมได้ง่าย)
+         พิกัดอ้างอิงผังโรงเรียน:
+           - แกน X: ซ้าย (-54) ไป ขวา (+54)
+           - แกน Z: ด้านหน้าโรงเรียนสาย 3004 (-34) ไป ด้านหลังโรงเรียน (+34)
+         ======================================================================== */
+      const CAMPUS_LOCATIONS = [
+        // --- โซนด้านหน้าและการเดินทาง ---
+        {
+          id: "gate1",
+          mapNumber: "ทางเข้า 1",
+          name: "ประตูทางเข้าที่ 1",
+          category: "ทางเข้าและการเดินทาง",
+          badgeColor: "#eab308",
+          badgeText: "#111827",
+          type: "gate",
+          floors: "-",
+          wallColor: "#0284c7",
+          roofColor: "#1e293b",
+          pos: { x: -37, z: -27.5 },
+          size: { w: 6.5, d: 3.5, h: 3.4 },
+          cameraOffset: { x: -8, y: 14, z: -22 },
+          entranceNode: "n_gate1",
+          description:
+            "ประตูทางเข้าหลักฝั่งซ้ายของโรงเรียน เชื่อมต่อจากถนนลาดยางสาย 3004 เข้าสู่ถนนภายในโรงเรียน ระหว่างอาคารอนุบาล (หมายเลข 12) และสนามเด็กเล่น (หมายเลข 10)",
+          rooms: [
+            { name: "จุดรับ-ส่งนักเรียนฝั่งอนุบาล", floor: "ด้านหน้า" },
+            { name: "ป้อม/ทางเข้าประตู 1", floor: "ด้านหน้า" }
+          ],
+          note: ""
+        },
+        {
+          id: "gate2",
+          mapNumber: "ทางเข้า 2",
+          name: "ประตูทางเข้าที่ 2",
+          category: "ทางเข้าและการเดินทาง",
+          badgeColor: "#eab308",
+          badgeText: "#111827",
+          type: "gate",
+          floors: "-",
+          wallColor: "#0284c7",
+          roofColor: "#1e293b",
+          pos: { x: 31, z: -27.5 },
+          size: { w: 6.5, d: 3.5, h: 3.4 },
+          cameraOffset: { x: 10, y: 14, z: -22 },
+          entranceNode: "n_gate2",
+          description:
+            "ประตูทางเข้าหลักฝั่งขวาของโรงเรียน เชื่อมต่อจากถนนลาดยางสาย 3004 อยู่ระหว่างอาคารเรียนสีส้ม 2 ชั้น และสวนหย่อมหน้าอาคารสีฟ้า ใกล้ป้ายบอกทางไป อบต.ทุ่งค่าย",
+          rooms: [
+            { name: "ทางเข้าหลักฝั่งประถมและอาคารอำนวยการ", floor: "ด้านหน้า" },
+            { name: "ทางเชื่อมถนนสาย 3004 (ไป อบต.ทุ่งค่าย)", floor: "ด้านหน้า" }
+          ],
+          note: ""
+        },
+        {
+          id: "internal_road",
+          mapNumber: "5",
+          name: "ถนนภายในโรงเรียน",
+          category: "ทางเข้าและการเดินทาง",
+          badgeColor: "#0284c7",
+          badgeText: "#ffffff",
+          type: "road",
+          floors: "-",
+          wallColor: "#38bdf8",
+          roofColor: "#0284c7",
+          pos: { x: -25.5, z: 14 },
+          size: { w: 23, d: 5.5, h: 0.4 },
+          cameraOffset: { x: -8, y: 20, z: 22 },
+          entranceNode: "n_hroad_left",
+          description:
+            "ถนนคอนกรีตภายในโรงเรียนแนวขวาง เชื่อมต่อถนนจากประตูทางเข้าที่ 1 ไปยังถนนสีรุ้งและโซนอาคารด้านหลัง (โรงอาหาร อาคารอเนกประสงค์ และหอประชุม)",
+          rooms: [
+            { name: "แนวถนนทางเข้า 1 (เหนือ-ใต้)", floor: "พื้นคอนกรีต" },
+            { name: "แนวถนนเชื่อมฝั่งซ้าย-กลาง", floor: "พื้นคอนกรีต" }
+          ],
+          note: ""
+        },
+        {
+          id: "rainbow_road",
+          mapNumber: "6",
+          name: "ถนนสีรุ้ง",
+          category: "ทางเข้าและการเดินทาง",
+          badgeColor: "#ec4899",
+          badgeText: "#ffffff",
+          type: "rainbow",
+          floors: "-",
+          wallColor: "#f43f5e",
+          roofColor: "#3b82f6",
+          pos: { x: 8.5, z: 14 },
+          size: { w: 45, d: 5.5, h: 0.4 },
+          cameraOffset: { x: 8, y: 20, z: 24 },
+          entranceNode: "n_rainbow_mid",
+          description:
+            "ถนนสีรุ้งหมายเลข 6 อยู่บริเวณด้านหลังสนามฟุตบอลและเสาธงชาติ เชื่อมต่อจากถนนภายในฝั่งซ้ายไปยังอาคารเรียนสีส้ม 2 ชั้น ถนนประตูทางเข้าที่ 2 อาคารอำนวยการ และอาคารสีฟ้า",
+          rooms: [{ name: "ถนนทาสีรุ้งเพื่อการเรียนรู้และทางเดินเชื่อมอาคาร", floor: "ทางเดินหลัก" }],
+          note: ""
+        },
+
+        // --- โซนด้านซ้ายและอาคารเรียน ---
+        {
+          id: "bldg_kindergarten",
+          mapNumber: "12",
+          name: "อาคารอนุบาล (สปช.105/29)",
+          category: "อาคารเรียน",
+          badgeColor: "#16a34a",
+          badgeText: "#ffffff",
+          type: "building_long",
+          floors: "1 ชั้น (ข้อมูลชั่วคราว สามารถแก้ไขได้)",
+          wallColor: "#fef9c3",
+          roofColor: "#2563eb",
+          trimColor: "#1d4ed8",
+          pos: { x: -46.5, z: -13.5 },
+          size: { w: 8.5, d: 21, h: 4.5 },
+          facing: "east",
+          cameraOffset: { x: 20, y: 15, z: 16 },
+          entranceNode: "n_g1_kinder",
+          description:
+            "อาคารอนุบาล แบบ สปช.105/29 หมายเลข 12 ตั้งอยู่ด้านซ้ายสุดของโรงเรียน วางตัวตามแนวยาวจากหน้าโรงเรียนไปด้านหลัง มีระเบียงทางเดินฝั่งตะวันออกติดถนนประตูทางเข้าที่ 1",
+          rooms: [
+            { name: "ห้องเรียนอนุบาล", floor: "โซนอนุบาล" },
+            { name: "ห้องคอมพิวเตอร์", floor: "ห้องปฏิบัติการ" },
+            { name: "ห้องวิทยาศาสตร์", floor: "ห้องปฏิบัติการ" },
+            { name: "ห้องคณิตศาสตร์", floor: "ห้องเรียนรู้" },
+            { name: "ห้องคุณธรรม", floor: "ห้องเรียนรู้" }
+          ],
+          note: "หมายเหตุ: จำนวนชั้นจำลองเป็นอาคาร สปช.105/29 ขนาด 1 ชั้น (ข้อมูลชั่วคราวที่สามารถแก้ไขได้ในไฟล์ข้อมูล)"
+        },
+        {
+          id: "bldg_orange_2fl",
+          mapNumber: "5",
+          name: "อาคารสีส้ม 2 ชั้น (สปช.105/29)",
+          category: "อาคารเรียน",
+          badgeColor: "#ea580c",
+          badgeText: "#ffffff",
+          type: "building_2fl",
+          floors: "2 ชั้น",
+          wallColor: "#fef3c7",
+          roofColor: "#c2410c",
+          trimColor: "#fed7aa",
+          pos: { x: 23.5, z: -7.5 },
+          size: { w: 7.5, d: 31, h: 7.8 },
+          facing: "west",
+          cameraOffset: { x: -22, y: 18, z: 18 },
+          entranceNode: "n_g2_mid",
+          description:
+            "อาคารเรียนสีส้ม 2 ชั้น แบบ สปช.105/29 วางตัวแนวยาวจากด้านหน้าไปด้านหลัง ขนานกับสนามฟุตบอลและถนนประตูทางเข้าที่ 2 ผนังสีเหลืองอ่อน-ครีม หลังคาสีส้มอมน้ำตาล มีระเบียงทางเดินและบันไดขึ้นชั้น 2",
+          rooms: [
+            { name: "ห้องเรียนชั้นประถมศึกษา (ชั้น 1)", floor: "ชั้น 1 (ข้อมูลชั่วคราว)" },
+            { name: "ห้องเรียนชั้นประถมศึกษา (ชั้น 2)", floor: "ชั้น 2 (ข้อมูลชั่วคราว)" },
+            { name: "ระเบียงทางเดินและบันไดหลัก", floor: "ชั้น 1-2" }
+          ],
+          note: "หมายเหตุ: รายชื่อห้องเรียนแต่ละห้องภายในอาคารสามารถแก้ไขเพิ่มเติมในข้อมูล campuses ได้โดยตรง"
+        },
+        {
+          id: "bldg_blue",
+          mapNumber: "1",
+          name: "อาคารสีฟ้า",
+          category: "อาคารเรียน",
+          badgeColor: "#0284c7",
+          badgeText: "#ffffff",
+          type: "building_blue",
+          floors: "1 ชั้น (ข้อมูลชั่วคราว สามารถแก้ไขได้)",
+          wallColor: "#e0f2fe",
+          roofColor: "#0284c7",
+          trimColor: "#38bdf8",
+          pos: { x: 46.5, z: -7.5 },
+          size: { w: 7.8, d: 31, h: 4.5 },
+          facing: "west",
+          cameraOffset: { x: -22, y: 16, z: 16 },
+          entranceNode: "n_blue_mid",
+          description:
+            "อาคารสีฟ้าหมายเลข 1 อยู่โซนด้านขวาสุดของโรงเรียน วางตัวขนานกับถนนทางเข้าที่ 2 ด้านหน้าอาคารมีสวนหย่อมและศาลาพักผ่อน 4 หลังเรียงรายอย่างร่มรื่น",
+          rooms: [
+            { name: "ห้องเรียนชั้น ป.2", floor: "ส่วนหน้าอาคาร" },
+            { name: "ห้องเรียนชั้น ป.1 ข", floor: "ส่วนกลางอาคาร" },
+            { name: "ห้องดนตรี", floor: "ส่วนกลางค่อนหลัง" },
+            { name: "ห้องอนามัย / ห้องพยาบาล", floor: "ส่วนหลังอาคาร" }
+          ],
+          note: "หมายเหตุ: อ้างอิงป้ายห้องในแผนผัง (ชั้น ป.2, ชั้น ป.1, ห้องดนตรี, ห้องพยาบาล) และข้อมูลห้อง ป.1 ข / ห้องอนามัย"
+        },
+
+        // --- โซนบริหารและบริการ ---
+        {
+          id: "bldg_admin",
+          mapNumber: "3",
+          name: "อาคารอำนวยการ",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#d97706",
+          badgeText: "#ffffff",
+          type: "building_admin",
+          floors: "1 ชั้น (ข้อมูลชั่วคราว สามารถแก้ไขได้)",
+          wallColor: "#fefce8",
+          roofColor: "#92400e",
+          trimColor: "#b45309",
+          pos: { x: 16.5, z: 25.5 },
+          size: { w: 22, d: 10, h: 4.8 },
+          facing: "north",
+          cameraOffset: { x: 0, y: 18, z: -22 },
+          entranceNode: "n_admin_front",
+          description:
+            "อาคารอำนวยการหมายเลข 3 ตั้งอยู่โซนด้านหลังฝั่งขวา ใกล้ถนนสีรุ้งและประตูทางเข้าที่ 2 เป็นศูนย์กลางงานบริหาร งานธุรการ ห้องผู้อำนวยการ ห้องสมุด และห้องประชุม",
+          rooms: [
+            { name: "ห้องผู้อำนวยการ", floor: "ฝ่ายบริหาร" },
+            { name: "ห้องธุรการ", floor: "ฝ่ายบริหาร" },
+            { name: "ห้องประชุมบาหบุรี", floor: "ห้องประชุม" },
+            { name: "ห้องสหกรณ์", floor: "บริการนักเรียน" },
+            { name: "ห้องสมุด", floor: "โซนตะวันตก (ติดห้องน้ำ 401)" },
+            { name: "ห้องเรียน ป.1 ก", floor: "ห้องเรียน" }
+          ],
+          note: ""
+        },
+        {
+          id: "hall_ratchaphruek",
+          mapNumber: "7",
+          name: "ห้องประชุมราชพฤกษ์",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#059669",
+          badgeText: "#ffffff",
+          type: "building_hall",
+          floors: "1 ชั้น (โถงสูง)",
+          wallColor: "#fef9c3",
+          roofColor: "#047857",
+          trimColor: "#10b981",
+          pos: { x: -12.5, z: 26 },
+          size: { w: 12, d: 10, h: 5.4 },
+          facing: "north",
+          cameraOffset: { x: 0, y: 16, z: -20 },
+          entranceNode: "n_hall_front",
+          description:
+            "ห้องประชุมราชพฤกษ์หมายเลข 7 อยู่โซนด้านหลังโรงเรียน ระหว่างอาคารอเนกประสงค์ (หมายเลข 11) กับห้องน้ำ 401 (หมายเลข 4) เป็นห้องประชุมขนาดใหญ่และมีพื้นที่ห้องเรียน ป.1 ก ตามข้อมูลแผนผัง",
+          rooms: [
+            { name: "ห้องประชุมราชพฤกษ์ (ขนาดใหญ่)", floor: "โถงประชุม" },
+            { name: "พื้นที่ห้องเรียน ป.1 ก (ตามผัง)", floor: "โซนเสริม" }
+          ],
+          note: ""
+        },
+        {
+          id: "bldg_multipurpose",
+          mapNumber: "11",
+          name: "อาคารอเนกประสงค์ (ห้องเก็บของ)",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#7c3aed",
+          badgeText: "#ffffff",
+          type: "building_simple",
+          floors: "1 ชั้น",
+          wallColor: "#e2e8f0",
+          roofColor: "#475569",
+          trimColor: "#64748b",
+          pos: { x: -26.5, z: 26 },
+          size: { w: 11, d: 10, h: 4.3 },
+          facing: "north",
+          cameraOffset: { x: 0, y: 15, z: -18 },
+          entranceNode: "n_multi_front",
+          description:
+            "อาคารอเนกประสงค์หมายเลข 11 ตั้งอยู่ด้านหลังโรงเรียน ถัดจากโรงอาหารไปทางขวา ใช้เป็นห้องเก็บพัสดุและอุปกรณ์กิจกรรมของโรงเรียน",
+          rooms: [{ name: "ห้องเก็บของและพัสดุอเนกประสงค์", floor: "ชั้น 1" }],
+          note: ""
+        },
+        {
+          id: "canteen",
+          mapNumber: "โรงอาหาร",
+          name: "โรงอาหาร",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#64748b",
+          badgeText: "#ffffff",
+          type: "canteen",
+          floors: "1 ชั้น (โถงเปิด)",
+          wallColor: "#f1f5f9",
+          roofColor: "#64748b",
+          trimColor: "#94a3b8",
+          pos: { x: -43.5, z: 26 },
+          size: { w: 18, d: 10, h: 4.4 },
+          facing: "north",
+          cameraOffset: { x: 8, y: 15, z: -20 },
+          entranceNode: "n_canteen_front",
+          description:
+            "โรงอาหารโรงเรียนบ้านทุ่งค่าย ตั้งอยู่มุมซ้ายล่าง (ด้านหลังสุดฝั่งตะวันตก) ปลายถนนประตูทางเข้าที่ 1 ภายในมีเคาน์เตอร์อาหาร โต๊ะและม้านั่งสำหรับนักเรียนรับประทานอาหารกลางวัน",
+          rooms: [
+            { name: "พื้นที่รับประทานอาหาร (โต๊ะ-ม้านั่ง)", floor: "โถงหลัก" },
+            { name: "จุดบริการอาหารกลางวันและน้ำดื่ม", floor: "ฝั่งใน" }
+          ],
+          note: ""
+        },
+        {
+          id: "garage",
+          mapNumber: "โรงจอดรถ",
+          name: "โรงจอดรถ",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#475569",
+          badgeText: "#ffffff",
+          type: "garage",
+          floors: "1 ชั้น (หลังคาเปิด)",
+          wallColor: "#cbd5e1",
+          roofColor: "#475569",
+          pos: { x: -44.2, z: 5.5 },
+          size: { w: 5.2, d: 10, h: 3.1 },
+          facing: "east",
+          cameraOffset: { x: 14, y: 12, z: 12 },
+          entranceNode: "n_g1_parking",
+          description:
+            "โรงจอดรถสำหรับครูและบุคลากร ตั้งอยู่ถัดจากอาคารอนุบาลลงมาทางด้านหลัง ติดกับถนนทางเข้าประตู 1 และห้องน้ำอนุบาล",
+          rooms: [{ name: "ช่องจอดรถยนต์และรถจักรยานยนต์", floor: "พื้นคอนกรีต" }],
+          note: ""
+        },
+        {
+          id: "toilet_kinder",
+          mapNumber: "ห้องน้ำ",
+          name: "ห้องน้ำอนุบาล",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#15803d",
+          badgeText: "#ffffff",
+          type: "toilet",
+          floors: "1 ชั้น",
+          wallColor: "#f0fdf4",
+          roofColor: "#15803d",
+          pos: { x: -49.6, z: 5.5 },
+          size: { w: 3.8, d: 9.2, h: 3.0 },
+          facing: "east",
+          cameraOffset: { x: 14, y: 12, z: 12 },
+          entranceNode: "n_g1_parking",
+          description: "ห้องน้ำสำหรับนักเรียนระดับปฐมวัย อยู่ด้านหลังอาคารอนุบาล ใกล้กับโรงจอดรถฝั่งซ้ายสุด",
+          rooms: [{ name: "ห้องน้ำอนุบาล (แยกชาย-หญิง)", floor: "ชั้น 1" }],
+          note: ""
+        },
+        {
+          id: "toilet_401_lib",
+          mapNumber: "4",
+          name: "ห้องน้ำ 401 (ติดห้องสมุด)",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#ca8a04",
+          badgeText: "#ffffff",
+          type: "toilet",
+          floors: "1 ชั้น",
+          wallColor: "#fef9c3",
+          roofColor: "#eab308",
+          pos: { x: -1.5, z: 26 },
+          size: { w: 6.5, d: 8.5, h: 3.1 },
+          facing: "north",
+          cameraOffset: { x: 0, y: 14, z: -16 },
+          entranceNode: "n_toilet4_front",
+          description: "ห้องน้ำแบบ 401 หมายเลข 4 ตั้งอยู่ด้านหลังโรงเรียน ติดกับบริเวณห้องสมุดของอาคารอำนวยการและห้องประชุมราชพฤกษ์",
+          rooms: [{ name: "ห้องสุขานักเรียน (แบบ 401)", floor: "ชั้น 1" }],
+          note: ""
+        },
+        {
+          id: "toilet_unicef",
+          mapNumber: "2",
+          name: "ห้องน้ำยูนิเซฟ และห้องน้ำ 401",
+          category: "อาคารบริหารและบริการ",
+          badgeColor: "#78716c",
+          badgeText: "#ffffff",
+          type: "toilet",
+          floors: "1 ชั้น",
+          wallColor: "#e0f2fe",
+          roofColor: "#57534e",
+          pos: { x: 46.5, z: 25.5 },
+          size: { w: 7.5, d: 11, h: 3.2 },
+          facing: "west",
+          cameraOffset: { x: -16, y: 14, z: -16 },
+          entranceNode: "n_toilet2_front",
+          description: "กลุ่มห้องน้ำยูนิเซฟและห้องน้ำ 401 หมายเลข 2 ตั้งอยู่มุมขวาล่าง (ด้านหลังสุดฝั่งตะวันออก) ถัดจากอาคารอำนวยการและสวนหลังอาคารสีฟ้า",
+          rooms: [
+            { name: "ห้องน้ำยูนิเซฟ", floor: "โซนหลังอาคารสีฟ้า" },
+            { name: "ห้องน้ำแบบ 401", floor: "โซนหลังอาคารสีฟ้า" }
+          ],
+          note: ""
+        },
+
+        // --- สนามและพื้นที่กิจกรรม ---
+        {
+          id: "football_field",
+          mapNumber: "8",
+          name: "สนามฟุตบอล",
+          category: "สนามและพื้นที่กิจกรรม",
+          badgeColor: "#65a30d",
+          badgeText: "#ffffff",
+          type: "field_football",
+          floors: "-",
+          wallColor: "#4d7c0f",
+          roofColor: "#65a30d",
+          pos: { x: 2.0, z: -8.5 },
+          size: { w: 32, d: 33, h: 0.25 },
+          cameraOffset: { x: 0, y: 28, z: 28 },
+          entranceNode: "n_flagpole",
+          description:
+            "สนามฟุตบอลหมายเลข 8 เป็นพื้นที่โล่งขนาดใหญ่ที่สุดอยู่ใจกลางโรงเรียน พื้นหญ้าสีเขียวสลับพื้นดินธรรมชาติ มีประตูฟุตบอล เส้นสนาม และแนวต้นไม้ร่มรื่นล้อมรอบขอบสนาม",
+          rooms: [
+            { name: "สนามฟุตบอลกลางแจ้ง", floor: "ลานกิจกรรม" },
+            { name: "ลานเข้าแถวหน้าเสาธง", floor: "ฝั่งใต้ของสนาม" }
+          ],
+          note: ""
+        },
+        {
+          id: "flagpole",
+          mapNumber: "เสาธง",
+          name: "เสาธงชาติไทย",
+          category: "สนามและพื้นที่กิจกรรม",
+          badgeColor: "#dc2626",
+          badgeText: "#ffffff",
+          type: "flagpole",
+          floors: "-",
+          wallColor: "#ffffff",
+          roofColor: "#dc2626",
+          pos: { x: 2.0, z: 5.0 },
+          size: { w: 4.5, d: 4.5, h: 11.5 },
+          cameraOffset: { x: 8, y: 12, z: 14 },
+          entranceNode: "n_flagpole",
+          description:
+            "เสาธงชาติไทยตั้งอยู่บริเวณกึ่งกลางด้านหลังของสนามฟุตบอล ใกล้กับถนนสีรุ้งและถนนภายในโรงเรียน พร้อมลานคอนกรีตสำหรับเข้าแถวเคารพธงชาติและจัดกิจกรรมกลางแจ้ง",
+          rooms: [{ name: "แท่นเสาธงชาติและลานเข้าแถว", floor: "หน้าถนนสีรุ้ง" }],
+          note: ""
+        },
+        {
+          id: "basketball_court",
+          mapNumber: "9",
+          name: "สนามบาสเกตบอล",
+          category: "สนามและพื้นที่กิจกรรม",
+          badgeColor: "#db2777",
+          badgeText: "#ffffff",
+          type: "field_basketball",
+          floors: "-",
+          wallColor: "#94a3b8",
+          roofColor: "#db2777",
+          pos: { x: -19.2, z: -7.5 },
+          size: { w: 8.2, d: 31, h: 0.3 },
+          cameraOffset: { x: -12, y: 20, z: 22 },
+          entranceNode: "n_hroad_bball",
+          description:
+            "สนามบาสเกตบอลหมายเลข 9 ตั้งอยู่ระหว่างสนามเด็กเล่น (หมายเลข 10) และสนามฟุตบอล (หมายเลข 8) เป็นสนามคอนกรีตแนวยาวพร้อมแป้นบาสเกตบอลทั้งสองฝั่งและเส้นตีขอบสนาม",
+          rooms: [{ name: "สนามบาสเกตบอลมาตรฐานโรงเรียน", floor: "ลานกีฬา" }],
+          note: ""
+        },
+        {
+          id: "playground",
+          mapNumber: "10",
+          name: "สนามเด็กเล่น",
+          category: "สนามและพื้นที่กิจกรรม",
+          badgeColor: "#06b6d4",
+          badgeText: "#111827",
+          type: "playground",
+          floors: "-",
+          wallColor: "#86efac",
+          roofColor: "#06b6d4",
+          pos: { x: -29.0, z: -7.5 },
+          size: { w: 10.2, d: 31, h: 2.8 },
+          cameraOffset: { x: -12, y: 18, z: 20 },
+          entranceNode: "n_g1_play",
+          description:
+            "สนามเด็กเล่นหมายเลข 10 อยู่ระหว่างถนนประตูทางเข้าที่ 1 กับสนามบาสเกตบอล ภายในมีชิงช้า กระดานลื่น ม้ากระดก เครื่องเล่นปีนป่าย ต้นไม้ให้ร่มเงา และสนามหญ้าสีเขียว",
+          rooms: [
+            { name: "โซนชิงช้าและกระดานลื่น", floor: "ลานเครื่องเล่น" },
+            { name: "โซนเครื่องเล่นปีนป่ายและม้านั่งพัก", floor: "พื้นที่สีเขียว" }
+          ],
+          note: ""
+        },
+        {
+          id: "garden_pavilions",
+          mapNumber: "ศาลา",
+          name: "สวนหย่อมและศาลาพักผ่อน",
+          category: "สนามและพื้นที่กิจกรรม",
+          badgeColor: "#16a34a",
+          badgeText: "#ffffff",
+          type: "garden",
+          floors: "-",
+          wallColor: "#84cc16",
+          roofColor: "#a16207",
+          pos: { x: 37.5, z: -7.5 },
+          size: { w: 7.0, d: 30, h: 3.3 },
+          cameraOffset: { x: -14, y: 14, z: 16 },
+          entranceNode: "n_g2_mid",
+          description:
+            "สวนหย่อมและศาลาพักผ่อนเรียงราย 4 หลัง อยู่ระหว่างถนนทางเข้าที่ 2 กับอาคารสีฟ้า (หมายเลข 1) ตกแต่งด้วยต้นปาล์ม ต้นไม้ประดับ และพื้นที่นั่งพักผ่อนสำหรับนักเรียน",
+          rooms: [
+            { name: "ศาลาพักผ่อน 4 หลัง", floor: "ริมทางเข้า 2" },
+            { name: "สวนหย่อมต้นปาล์มและไม้ประดับ", floor: "หน้าอาคารสีฟ้า" }
+          ],
+          note: ""
+        }
+      ];
+
+      /* ========================================================================
+         รายการทางลัดไปยังห้องเฉพาะ (และรองรับการเพิ่มห้องแข่งขัน/จุดกิจกรรมในอนาคต)
+         ======================================================================== */
+      const ROOM_SHORTCUTS = [
+        { id: "room_com", name: "ห้องคอมพิวเตอร์", parentId: "bldg_kindergarten", category: "อาคารเรียน", sub: "ภายในอาคารอนุบาล (12)" },
+        { id: "room_sci", name: "ห้องวิทยาศาสตร์", parentId: "bldg_kindergarten", category: "อาคารเรียน", sub: "ภายในอาคารอนุบาล (12)" },
+        { id: "room_math", name: "ห้องคณิตศาสตร์", parentId: "bldg_kindergarten", category: "อาคารเรียน", sub: "ภายในอาคารอนุบาล (12)" },
+        { id: "room_moral", name: "ห้องคุณธรรม", parentId: "bldg_kindergarten", category: "อาคารเรียน", sub: "ภายในอาคารอนุบาล (12)" },
+        { id: "room_director", name: "ห้องผู้อำนวยการ", parentId: "bldg_admin", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารอำนวยการ (3)" },
+        { id: "room_admin_office", name: "ห้องธุรการ", parentId: "bldg_admin", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารอำนวยการ (3)" },
+        { id: "room_library", name: "ห้องสมุด", parentId: "bldg_admin", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารอำนวยการ (3)" },
+        { id: "room_coop", name: "ห้องสหกรณ์", parentId: "bldg_admin", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารอำนวยการ (3)" },
+        { id: "room_banburi", name: "ห้องประชุมบาหบุรี", parentId: "bldg_admin", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารอำนวยการ (3)" },
+        { id: "room_health", name: "ห้องอนามัย", parentId: "bldg_blue", category: "อาคารบริหารและบริการ", sub: "ภายในอาคารสีฟ้า (1)" }
+      ];
+
+      // โครงสร้างเสริมสำหรับเพิ่มห้องแข่งขันหรือจุดจัดกิจกรรมในอนาคต (แก้ไขเพิ่มใน Array นี้ได้ทันที)
+      const EVENT_STATIONS = [
+        // ตัวอย่าง: { id: "event_1", name: "จุดลงทะเบียนงานวิชาการ", parentId: "hall_ratchaphruek", category: "จุดจัดกิจกรรม", sub: "ห้องประชุมราชพฤกษ์" }
+      ];
+
+      /* ========================================================================
+         ส่วนที่ 2: เครือข่ายถนนและทางเดินภายในโรงเรียนสำหรับระบบนำทาง A*
+         ======================================================================== */
+      const NAV_NODES = {
+        n_gate1: { x: -37, z: -29.0, label: "ประตูทางเข้าที่ 1" },
+        n_g1_kinder: { x: -37, z: -13.5, label: "หน้าอาคารอนุบาล" },
+        n_g1_play: { x: -37, z: -3.0, label: "ข้างสนามเด็กเล่น" },
+        n_g1_parking: { x: -37, z: 5.5, label: "หน้าโรงจอดรถ/ห้องน้ำอนุบาล" },
+        n_g1_cross: { x: -37, z: 14.0, label: "แยกถนนทางเข้า 1 - ถนนภายใน" },
+        n_canteen_front: { x: -37, z: 20.0, label: "หน้าโรงอาหาร" },
+
+        n_hroad_left: { x: -27.5, z: 14.0, label: "ถนนภายในโรงเรียน" },
+        n_hroad_bball: { x: -19.2, z: 14.0, label: "หน้าสนามบาสเกตบอล" },
+        n_multi_front: { x: -26.5, z: 19.5, label: "หน้าอาคารอเนกประสงค์" },
+        n_hall_front: { x: -12.5, z: 19.5, label: "หน้าห้องประชุมราชพฤกษ์" },
+
+        n_rainbow_west: { x: -12.5, z: 14.0, label: "ทางเข้าถนนสีรุ้งฝั่งซ้าย" },
+        n_rainbow_mid: { x: 2.0, z: 14.0, label: "ถนนสีรุ้ง (หน้าเสาธงชาติ)" },
+        n_flagpole: { x: 2.0, z: 8.5, label: "ลานเสาธงชาติ/สนามฟุตบอล" },
+        n_toilet4_front: { x: -1.5, z: 19.5, label: "หน้าห้องน้ำ 401 (ติดห้องสมุด)" },
+
+        n_rainbow_east: { x: 16.5, z: 14.0, label: "ถนนสีรุ้ง (หน้าอาคารอำนวยการ)" },
+        n_admin_front: { x: 16.5, z: 19.5, label: "หน้าอาคารอำนวยการ" },
+
+        n_gate2: { x: 31, z: -29.0, label: "ประตูทางเข้าที่ 2" },
+        n_g2_north: { x: 31, z: -18.0, label: "ถนนทางเข้า 2 (โซนหน้า)" },
+        n_g2_mid: { x: 31, z: -7.5, label: "หน้าอาคารสีส้ม 2 ชั้น / ศาลา" },
+        n_g2_south: { x: 31, z: 5.0, label: "ถนนทางเข้า 2 (โซนกลาง-หลัง)" },
+        n_g2_cross: { x: 31, z: 14.0, label: "แยกถนนทางเข้า 2 - ถนนสีรุ้ง" },
+
+        n_blue_mid: { x: 40.5, z: -7.5, label: "ทางเดินหน้าอาคารสีฟ้า" },
+        n_blue_south: { x: 40.5, z: 14.0, label: "ทางเดินมุมอาคารสีฟ้า" },
+        n_toilet2_front: { x: 40.5, z: 22.0, label: "หน้าห้องน้ำยูนิเซฟ/401 (2)" }
+      };
+
+      const NAV_EDGES = [
+        ["n_gate1", "n_g1_kinder"],
+        ["n_g1_kinder", "n_g1_play"],
+        ["n_g1_play", "n_g1_parking"],
+        ["n_g1_parking", "n_g1_cross"],
+        ["n_g1_cross", "n_canteen_front"],
+        ["n_g1_cross", "n_hroad_left"],
+        ["n_hroad_left", "n_hroad_bball"],
+        ["n_hroad_left", "n_multi_front"],
+        ["n_hroad_bball", "n_rainbow_west"],
+        ["n_rainbow_west", "n_hall_front"],
+        ["n_rainbow_west", "n_rainbow_mid"],
+        ["n_rainbow_mid", "n_flagpole"],
+        ["n_rainbow_mid", "n_toilet4_front"],
+        ["n_rainbow_mid", "n_rainbow_east"],
+        ["n_rainbow_east", "n_admin_front"],
+        ["n_rainbow_east", "n_g2_cross"],
+        ["n_gate2", "n_g2_north"],
+        ["n_g2_north", "n_g2_mid"],
+        ["n_g2_mid", "n_g2_south"],
+        ["n_g2_south", "n_g2_cross"],
+        ["n_g2_mid", "n_blue_mid"],
+        ["n_blue_mid", "n_blue_south"],
+        ["n_g2_cross", "n_blue_south"],
+        ["n_blue_south", "n_toilet2_front"]
+      ];
+
+      // สร้าง Adjacency List สำหรับอัลกอริทึม A*
+      const NAV_GRAPH = {};
+      Object.keys(NAV_NODES).forEach((id) => {
+        NAV_GRAPH[id] = [];
+      });
+      NAV_EDGES.forEach(([a, b]) => {
+        const na = NAV_NODES[a];
+        const nb = NAV_NODES[b];
+        const dist = Math.hypot(na.x - nb.x, na.z - nb.z);
+        NAV_GRAPH[a].push({ to: b, cost: dist });
+        NAV_GRAPH[b].push({ to: a, cost: dist });
+      });
+
+      function findShortestPathAStar(startId, goalId) {
+        if (!NAV_NODES[startId] || !NAV_NODES[goalId]) return null;
+        if (startId === goalId) return [startId];
+
+        const openSet = new Set([startId]);
+        const cameFrom = {};
+        const gScore = {};
+        const fScore = {};
+
+        Object.keys(NAV_NODES).forEach((id) => {
+          gScore[id] = Infinity;
+          fScore[id] = Infinity;
+        });
+        gScore[startId] = 0;
+        fScore[startId] = Math.hypot(
+          NAV_NODES[startId].x - NAV_NODES[goalId].x,
+          NAV_NODES[startId].z - NAV_NODES[goalId].z
+        );
+
+        while (openSet.size > 0) {
+          let current = null;
+          let lowestF = Infinity;
+          openSet.forEach((id) => {
+            if (fScore[id] < lowestF) {
+              lowestF = fScore[id];
+              current = id;
+            }
+          });
+
+          if (current === goalId) {
+            const path = [current];
+            while (cameFrom[current]) {
+              current = cameFrom[current];
+              path.unshift(current);
+            }
+            return path;
+          }
+
+          openSet.delete(current);
+          NAV_GRAPH[current].forEach(({ to, cost }) => {
+            const tentativeG = gScore[current] + cost;
+            if (tentativeG < gScore[to]) {
+              cameFrom[to] = current;
+              gScore[to] = tentativeG;
+              fScore[to] =
+                tentativeG +
+                Math.hypot(NAV_NODES[to].x - NAV_NODES[goalId].x, NAV_NODES[to].z - NAV_NODES[goalId].z);
+              openSet.add(to);
+            }
+          });
+        }
+        return null;
+      }
+
+      /* ========================================================================
+         ส่วนที่ 3: การตั้งค่า Three.js Scene, Renderer, Lights และ Controls
+         ======================================================================== */
+      const mountEl = document.getElementById("webgl-mount");
+      const labelLayerEl = document.getElementById("label-layer");
+
+      // ตรวจจับ Software WebGL เพื่อปรับสเกล PixelRatio/Shadow ให้ลื่นไหลบนทุกอุปกรณ์
+      const isSoftwareGl = (() => {
+        try {
+          const probe = document.createElement("canvas").getContext("webgl2");
+          if (!probe) return true;
+          const ext = probe.getExtension("WEBGL_debug_renderer_info");
+          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+          const gpu = String(probe.getParameter(param));
+          probe.getExtension("WEBGL_lose_context")?.loseContext();
+          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        } catch {
+          return false;
+        }
+      })();
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x93c5fd);
+      scene.fog = new THREE.FogExp2(0xbfdbfe, 0.0028);
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 450);
+      const OVERVIEW_CAM = { pos: new THREE.Vector3(0, 74, 86), target: new THREE.Vector3(0, 0, 2) };
+      camera.position.copy(OVERVIEW_CAM.pos);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: "high-performance"
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mountEl.appendChild(renderer.domElement);
+
+      // สร้าง Environment Reflection แบบ Studio สำหรับวัสดุ PBR
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmremGenerator.dispose();
+
+      // CSS2DRenderer สำหรับป้ายชื่ออาคารภาษาไทยลอยเหนือโมเดล 3 มิติ
+      const labelRenderer = new CSS2DRenderer();
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.domElement.style.position = "absolute";
+      labelRenderer.domElement.style.top = "0";
+      labelRenderer.domElement.style.left = "0";
+      labelRenderer.domElement.style.pointerEvents = "none";
+      labelLayerEl.appendChild(labelRenderer.domElement);
+
+      // OrbitControls สำหรับหมุน ซูม เลื่อนมุมมอง
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(OVERVIEW_CAM.target);
+      controls.enableDamping = !isSoftwareGl;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 16;
+      controls.maxDistance = 175;
+      controls.maxPolarAngle = Math.PI / 2.15;
+      controls.minPolarAngle = 0.08;
+      controls.autoRotateSpeed = 0.8;
+
+      // แสงหลัก: AmbientLight + HemisphereLight + DirectionalLight (ดวงอาทิตย์)
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x65a30d, 0.65);
+      hemiLight.position.set(0, 60, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.5);
+      sunLight.position.set(45, 70, 35);
+      sunLight.castShadow = !isSoftwareGl;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 220;
+      sunLight.shadow.camera.left = -75;
+      sunLight.shadow.camera.right = 75;
+      sunLight.shadow.camera.top = 75;
+      sunLight.shadow.camera.bottom = -75;
+      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.normalBias = 0.03;
+      scene.add(sunLight);
+
+      // แสงกลางคืน (PointLights ตามจุดสำคัญ)
+      const nightPointLights = [];
+      const lampBulbs = [];
+      const windowMaterials = [];
+
+      /* ========================================================================
+         ส่วนที่ 4: ตัวช่วยสร้างพื้นผิว CanvasTexture แบบ Procedural (Zero 404)
+         ======================================================================== */
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+      function makeSignTexture(bg, fg, title, subtitle = "", align = "center") {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 160;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+
+        ctx.fillStyle = fg;
+        ctx.textAlign = align;
+        ctx.textBaseline = "middle";
+        const x = align === "center" ? 256 : 36;
+        if (subtitle) {
+          ctx.font = "700 44px Kanit, sans-serif";
+          ctx.fillText(title, x, 62);
+          ctx.font = "600 24px Sarabun, sans-serif";
+          ctx.fillText(subtitle, x, 114);
+        } else {
+          ctx.font = "700 48px Kanit, sans-serif";
+          ctx.fillText(title, x, 80);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeFootballTexture() {
+        const c = document.createElement("canvas");
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext("2d");
+
+        // พื้นหญ้าสีเขียวสลับแถบสนาม
+        ctx.fillStyle = "#5cb832";
+        ctx.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)";
+          ctx.fillRect(0, i * (1024 / 12), 1024, 1024 / 12);
+        }
+
+        // หย่อมพื้นดินธรรมชาติบางส่วนตามภาพถ่ายจริงและแผนผัง
+        const dirtPatches = [
+          [512, 512, 85, 55],
+          [512, 115, 130, 50],
+          [512, 910, 130, 50],
+          [240, 320, 55, 35],
+          [760, 680, 60, 40]
+        ];
+        dirtPatches.forEach(([px, py, rx, ry]) => {
+          const g = ctx.createRadialGradient(px, py, 5, px, py, rx);
+          g.addColorStop(0, "rgba(161, 114, 65, 0.52)");
+          g.addColorStop(1, "rgba(161, 114, 65, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // เส้นสนามฟุตบอลสีขาว
+        ctx.strokeStyle = "rgba(255,255,255,0.88)";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(56, 56, 912, 912);
+        ctx.beginPath();
+        ctx.moveTo(56, 512);
+        ctx.lineTo(968, 512);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(512, 512, 110, 0, Math.PI * 2);
+        ctx.stroke();
+        // เขตโทษบน-ล่าง
+        ctx.strokeRect(272, 56, 480, 150);
+        ctx.strokeRect(272, 818, 480, 150);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeBasketballTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 1024;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(0, 0, 512, 1024);
+
+        // พื้นเขตสีส้ม-ชมพูอ่อน
+        ctx.fillStyle = "#e11d48";
+        ctx.globalAlpha = 0.22;
+        ctx.fillRect(28, 36, 456, 952);
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(28, 36, 456, 952);
+        ctx.beginPath();
+        ctx.moveTo(28, 512);
+        ctx.lineTo(484, 512);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(256, 512, 72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // เขต 3 แต้ม
+        ctx.beginPath();
+        ctx.arc(256, 86, 150, 0, Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(256, 938, 150, Math.PI, Math.PI * 2);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeRainbowRoadTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext("2d");
+        const stripes = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#0ea5e9", "#8b5cf6"];
+        const h = c.height / stripes.length;
+        stripes.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(0, i * h, c.width, h + 1);
+        });
+        ctx.fillStyle = "rgba(255,255,255,0.25)";
+        ctx.fillRect(0, 0, c.width, 6);
+        ctx.fillRect(0, c.height - 6, c.width, 6);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeAsphaltRoadTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(0, 0, 512, 128);
+        // เส้นขอบทางสีขาว
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fillRect(0, 8, 512, 5);
+        ctx.fillRect(0, 115, 512, 5);
+        // เส้นประแบ่งช่องจราจร
+        ctx.fillStyle = "#facc15";
+        for (let x = 16; x < 512; x += 64) {
+          ctx.fillRect(x, 61, 34, 6);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.repeat.set(8, 1);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeThaiFlagTexture() {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 160;
+        const ctx = c.getContext("2d");
+        const bands = [
+          ["#dc2626", 0, 26],
+          ["#ffffff", 26, 26],
+          ["#1e3a8a", 52, 56],
+          ["#ffffff", 108, 26],
+          ["#dc2626", 134, 26]
+        ];
+        bands.forEach(([col, y, h]) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(0, y, 256, h);
+        });
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      /* ========================================================================
+         ส่วนที่ 5: สร้างฐานพื้นที่โรงเรียน ถนนสาย 3004 รั้ว และสภาพแวดล้อม
+         ======================================================================== */
+      const campusGroup = new THREE.Group();
+      scene.add(campusGroup);
+
+      // 5.1 พื้นดินนอกขอบเขตโรงเรียน (ช่วยกลมกลืนไปกับหมอกขอบฟ้า)
+      const outerGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(420, 420),
+        new THREE.MeshStandardMaterial({ color: 0xa3e635, roughness: 0.95 })
+      );
+      outerGround.rotation.x = -Math.PI / 2;
+      outerGround.position.y = -0.55;
+      outerGround.receiveShadow = true;
+      campusGroup.add(outerGround);
+
+      // 5.2 ฐานไดโอรามาโรงเรียน 3 มิติ (Diorama Plinth)
+      const plinthBase = new THREE.Mesh(
+        new THREE.BoxGeometry(110, 1.4, 72),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+      );
+      plinthBase.position.set(0, -0.7, 1);
+      plinthBase.receiveShadow = true;
+      campusGroup.add(plinthBase);
+
+      const campusSurface = new THREE.Mesh(
+        new THREE.BoxGeometry(108, 0.2, 65),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.92 })
+      );
+      campusSurface.position.set(0, 0.0, 4.5);
+      campusSurface.receiveShadow = true;
+      campusGroup.add(campusSurface);
+
+      // 5.3 ถนนลาดยางสาย 3004 ด้านหน้าโรงเรียน และทางเท้า
+      const road3004Mat = new THREE.MeshStandardMaterial({
+        map: makeAsphaltRoadTexture(),
+        roughness: 0.85
+      });
+      const road3004 = new THREE.Mesh(new THREE.BoxGeometry(118, 0.22, 6.2), road3004Mat);
+      road3004.position.set(0, 0.02, -33.2);
+      road3004.receiveShadow = true;
+      campusGroup.add(road3004);
+
+      const sidewalkFront = new THREE.Mesh(
+        new THREE.BoxGeometry(112, 0.26, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
+      );
+      sidewalkFront.position.set(0, 0.04, -28.9);
+      sidewalkFront.receiveShadow = true;
+      campusGroup.add(sidewalkFront);
+
+      // ป้ายบอกเส้นทางไป อบต.ทุ่งค่าย ทางด้านขวาของถนนสาย 3004
+      {
+        const signGroup = new THREE.Group();
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 3.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 })
+        );
+        post.position.y = 1.6;
+        const board = new THREE.Mesh(
+          new THREE.BoxGeometry(7.2, 1.8, 0.22),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture("#facc15", "#111827", "เส้นทางไป อบต.ทุ่งค่าย →"),
+            roughness: 0.5
+          })
+        );
+        board.position.y = 3.0;
+        signGroup.add(post, board);
+        signGroup.position.set(17, 0.1, -29.6);
+        campusGroup.add(signGroup);
+      }
+
+      // 5.4 รั้วคอนกรีตสีฟ้าแบบช่องโปร่งด้านหน้าโรงเรียน (InstancedMesh)
+      {
+        const fencePillars = [];
+        const fencePanels = [];
+        for (let x = -53; x <= 53; x += 3.5) {
+          // เว้นช่องสำหรับประตูทางเข้าที่ 1 (-37) และประตูทางเข้าที่ 2 (+31)
+          const inGate1 = Math.abs(x - -37) < 3.4;
+          const inGate2 = Math.abs(x - 31) < 3.4;
+          if (inGate1 || inGate2) continue;
+
+          fencePillars.push({ x, z: -27.5 });
+          const nextX = x + 3.5;
+          const nextGate1 = Math.abs(nextX - -37) < 3.4;
+          const nextGate2 = Math.abs(nextX - 31) < 3.4;
+          if (nextX <= 53 && !nextGate1 && !nextGate2) {
+            fencePanels.push({ x: x + 1.75, z: -27.5 });
+          }
+        }
+
+        const pillarGeo = new THREE.BoxGeometry(0.42, 1.75, 0.42);
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.65 });
+        const pillarInst = new THREE.InstancedMesh(pillarGeo, pillarMat, fencePillars.length);
+        pillarInst.castShadow = !isSoftwareGl;
+
+        const basePanelGeo = new THREE.BoxGeometry(3.2, 0.65, 0.2);
+        const basePanelMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.7 });
+        const basePanelInst = new THREE.InstancedMesh(basePanelGeo, basePanelMat, fencePanels.length);
+
+        const railGeo = new THREE.BoxGeometry(3.2, 0.16, 0.16);
+        const railInst = new THREE.InstancedMesh(railGeo, pillarMat, fencePanels.length * 2);
+
+        const dummy = new THREE.Object3D();
+        fencePillars.forEach((p, idx) => {
+          dummy.position.set(p.x, 0.95, p.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          pillarInst.setMatrixAt(idx, dummy.matrix);
+        });
+        fencePanels.forEach((p, idx) => {
+          dummy.position.set(p.x, 0.42, p.z);
+          dummy.updateMatrix();
+          basePanelInst.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(p.x, 1.05, p.z);
+          dummy.updateMatrix();
+          railInst.setMatrixAt(idx * 2, dummy.matrix);
+
+          dummy.position.set(p.x, 1.5, p.z);
+          dummy.updateMatrix();
+          railInst.setMatrixAt(idx * 2 + 1, dummy.matrix);
+        });
+
+        pillarInst.computeBoundingSphere();
+        basePanelInst.computeBoundingSphere();
+        railInst.computeBoundingSphere();
+        campusGroup.add(pillarInst, basePanelInst, railInst);
+      }
+
+      // ป้ายชื่อโรงเรียนบ้านทุ่งค่าย (พื้นสีดำ ตัวอักษรสีทอง)
+      {
+        const schoolSignGroup = new THREE.Group();
+        const baseWall = new THREE.Mesh(
+          new THREE.BoxGeometry(10.5, 1.2, 0.9),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
+        );
+        baseWall.position.y = 0.6;
+        const blackBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(10.0, 2.3, 0.45),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture("#111827", "#facc15", "โรงเรียนบ้านทุ่งค่าย", "อ.ย่านตาขาว จ.ตรัง"),
+            roughness: 0.35,
+            metalness: 0.25
+          })
+        );
+        blackBoard.position.y = 2.15;
+        blackBoard.castShadow = !isSoftwareGl;
+        schoolSignGroup.add(baseWall, blackBoard);
+        schoolSignGroup.position.set(-10, 0.05, -28.0);
+        campusGroup.add(schoolSignGroup);
+      }
+
+      // 5.5 ถนนคอนกรีตภายในโรงเรียนและทางเดินเชื่อมทุกโซน
+      const concreteMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.88 });
+      const walkwayMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 });
+
+      function addFlatRoad(x, z, w, d, mat, y = 0.13) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat);
+        mesh.position.set(x, y, z);
+        mesh.receiveShadow = true;
+        campusGroup.add(mesh);
+        return mesh;
+      }
+
+      // ถนนประตูทางเข้าที่ 1 (ซ้าย: จากสาย 3004 ลงไปถึงหน้าโรงอาหาร)
+      addFlatRoad(-37, -3.5, 4.4, 52, concreteMat);
+      // ถนนประตูทางเข้าที่ 2 (ขวา: จากสาย 3004 ลงไปเชื่อมถนนสีรุ้งและอาคารอำนวยการ)
+      addFlatRoad(31, -7.5, 4.4, 44, concreteMat);
+      // ถนนภายในโรงเรียนแนวขวาง (โซนซ้าย สีฟ้าอ่อนตามแผนผัง)
+      addFlatRoad(-25.5, 14, 23, 5.4, new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.82 }));
+      // ถนนสีรุ้งหมายเลข 6 (หลังสนามฟุตบอล เชื่อมซ้าย-ขวา)
+      addFlatRoad(8.5, 14, 45, 5.4, new THREE.MeshStandardMaterial({ map: makeRainbowRoadTexture(), roughness: 0.78 }));
+
+      // ทางเดินคอนกรีตเชื่อมต่ออาคารทุกโซน
+      addFlatRoad(-43.5, 19.5, 15, 2.2, walkwayMat, 0.12); // หน้าโรงอาหาร
+      addFlatRoad(-26.5, 19.2, 10, 5.2, walkwayMat, 0.12); // หน้าอาคารอเนกประสงค์
+      addFlatRoad(-12.5, 19.2, 11, 5.2, walkwayMat, 0.12); // หน้าห้องประชุมราชพฤกษ์
+      addFlatRoad(-1.5, 19.2, 6, 5.2, walkwayMat, 0.12); // หน้าห้องน้ำ 401
+      addFlatRoad(16.5, 19.0, 22, 5.0, walkwayMat, 0.12); // หน้าอาคารอำนวยการ
+      addFlatRoad(40.5, 4.0, 2.2, 36, walkwayMat, 0.12); // หน้าอาคารสีฟ้าและทางไปห้องน้ำหลัง
+      addFlatRoad(35.8, 14.0, 10, 3.2, walkwayMat, 0.12); // เชื่อมถนนสีรุ้งไปฝั่งอาคารสีฟ้า
+      addFlatRoad(42.5, 22.0, 6, 4.5, walkwayMat, 0.12); // หน้าห้องน้ำยูนิเซฟ/401
+
+      /* ========================================================================
+         ส่วนที่ 6: ตัวสร้างโมเดลอาคารและสถานที่ 3 มิติแบบ Low-Poly Composite Group
+         ======================================================================== */
+      const clickableMeshes = [];
+      const locationObjects = {};
+      const locationLabels = {};
+
+      // สร้างหน้าต่างเรืองแสงตอนกลางคืนที่ใช้ร่วมกัน
+      const sharedGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.18,
+        metalness: 0.35,
+        emissive: 0xfef08a,
+        emissiveIntensity: 0
+      });
+      windowMaterials.push(sharedGlassMat);
+
+      const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+      const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+
+      // ฟังก์ชันสร้างหลังคาทรงจั่ว/ปั้นหยา
+      function createPitchedRoof(w, d, h, color) {
+        const shape = new THREE.Shape();
+        shape.moveTo(-w / 2 - 0.5, 0);
+        shape.lineTo(0, h);
+        shape.lineTo(w / 2 + 0.5, 0);
+        shape.closePath();
+
+        const extrude = new THREE.ExtrudeGeometry(shape, {
+          depth: d + 1.0,
+          bevelEnabled: false
+        });
+        extrude.translate(0, 0, -(d + 1.0) / 2);
+        const roof = new THREE.Mesh(
+          extrude,
+          new THREE.MeshStandardMaterial({ color, roughness: 0.68, flatShading: true })
+        );
+        roof.castShadow = !isSoftwareGl;
+        roof.receiveShadow = true;
+        return roof;
+      }
+
+      // ฟังก์ชันสร้างหน้าต่างและเสาตกแต่งอาคาร
+      function decorateFacade(group, w, d, wallH, floors = 1, facing = "west") {
+        const isEW = facing === "west" || facing === "east";
+        const span = isEW ? d : w;
+        const count = Math.max(3, Math.floor(span / 3.4));
+        const floorH = wallH / floors;
+
+        for (let f = 0; f < floors; f++) {
+          const baseY = f * floorH;
+          for (let i = 0; i < count; i++) {
+            const offset = -span / 2 + (span / (count + 1)) * (i + 1);
+            // หน้าต่าง
+            const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 0.14), sharedGlassMat);
+            // กรอบหน้าต่าง
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.5, 0.1), whiteTrimMat);
+
+            if (isEW) {
+              const sideX = facing === "west" ? -w / 2 - 0.04 : w / 2 + 0.04;
+              win.rotation.y = Math.PI / 2;
+              frame.rotation.y = Math.PI / 2;
+              win.position.set(sideX, baseY + floorH * 0.56, offset);
+              frame.position.set(sideX * 0.995, baseY + floorH * 0.56, offset);
+            } else {
+              const sideZ = facing === "north" ? -d / 2 - 0.04 : d / 2 + 0.04;
+              win.position.set(offset, baseY + floorH * 0.56, sideZ);
+              frame.position.set(offset, baseY + floorH * 0.56, sideZ * 0.995);
+            }
+            group.add(frame, win);
+          }
+
+          // ระเบียงทางเดินและเสาอาคาร
+          const balconyDepth = 1.6;
+          const balconyW = isEW ? balconyDepth : w + 0.2;
+          const balconyD = isEW ? d + 0.2 : balconyDepth;
+          const balcony = new THREE.Mesh(
+            new THREE.BoxGeometry(balconyW, 0.24, balconyD),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
+          );
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(isEW ? 0.14 : w, 0.72, isEW ? d : 0.14),
+            whiteTrimMat
+          );
+
+          if (facing === "west") {
+            balcony.position.set(-w / 2 - balconyDepth / 2, baseY + 0.14, 0);
+            rail.position.set(-w / 2 - balconyDepth + 0.1, baseY + 0.62, 0);
+          } else if (facing === "east") {
+            balcony.position.set(w / 2 + balconyDepth / 2, baseY + 0.14, 0);
+            rail.position.set(w / 2 + balconyDepth - 0.1, baseY + 0.62, 0);
+          } else {
+            balcony.position.set(0, baseY + 0.14, -d / 2 - balconyDepth / 2);
+            rail.position.set(0, baseY + 0.62, -d / 2 - balconyDepth + 0.1);
+          }
+          balcony.receiveShadow = true;
+          group.add(balcony);
+          if (f > 0 || floors === 1) group.add(rail);
+
+          // เสาโครงสร้างระเบียง
+          const colCount = Math.max(3, Math.floor(span / 4.8));
+          for (let c = 0; c <= colCount; c++) {
+            const cOff = -span / 2 + (span / colCount) * c;
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, floorH, 0.28), whiteTrimMat);
+            if (facing === "west") col.position.set(-w / 2 - balconyDepth + 0.16, baseY + floorH / 2, cOff);
+            else if (facing === "east") col.position.set(w / 2 + balconyDepth - 0.16, baseY + floorH / 2, cOff);
+            else col.position.set(cOff, baseY + floorH / 2, -d / 2 - balconyDepth + 0.16);
+            col.castShadow = !isSoftwareGl;
+            group.add(col);
+          }
+        }
+      }
+
+      function buildLocationModel(loc) {
+        const g = new THREE.Group();
+        g.position.set(loc.pos.x, 0.1, loc.pos.z);
+
+        const { w, d, h } = loc.size;
+
+        if (loc.type === "gate") {
+          // ประตูทางเข้าโรงเรียนพร้อมซุ้มเสาสีฟ้า-ทองและประตูรั้วเปิดกว้าง
+          const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 });
+          const capMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.3 });
+          [-w / 2, w / 2].forEach((px) => {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.1, 0.85), pillarMat);
+            pillar.position.set(px, 1.55, 0);
+            pillar.castShadow = !isSoftwareGl;
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.35, 1.05), capMat);
+            cap.position.set(px, 3.2, 0);
+            g.add(pillar, cap);
+          });
+          // คานป้ายประตูด้านบน
+          const arch = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 0.8, 0.75, 0.5),
+            new THREE.MeshStandardMaterial({
+              map: makeSignTexture("#111827", "#facc15", loc.name),
+              roughness: 0.45
+            })
+          );
+          arch.position.set(0, 3.65, 0);
+          arch.castShadow = !isSoftwareGl;
+          g.add(arch);
+        } else if (loc.type === "road" || loc.type === "rainbow") {
+          // กล่อง Hitbox โปร่งใสเหนือถนนเพื่อให้คลิกเลือกบนแผนที่ได้
+          const hitMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.6, d),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, transparent: true, opacity: 0.01 })
+          );
+          hitMesh.position.y = 0.25;
+          g.add(hitMesh);
+        } else if (loc.type === "field_football") {
+          // สนามฟุตบอลพร้อมพื้นหญ้าและโกลฟุตบอล 2 ฝั่ง
+          const pitch = new THREE.Mesh(
+            new THREE.PlaneGeometry(w, d),
+            new THREE.MeshStandardMaterial({ map: makeFootballTexture(), roughness: 0.92 })
+          );
+          pitch.rotation.x = -Math.PI / 2;
+          pitch.position.y = 0.05;
+          pitch.receiveShadow = true;
+          g.add(pitch);
+
+          // ประตูฟุตบอล (เหนือ-ใต้)
+          [-d / 2 + 1.5, d / 2 - 1.5].forEach((gz) => {
+            const goal = new THREE.Group();
+            const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), whiteTrimMat);
+            post1.position.set(-2.6, 1.1, 0);
+            const post2 = post1.clone();
+            post2.position.set(2.6, 1.1, 0);
+            const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.4, 8), whiteTrimMat);
+            crossbar.rotation.z = Math.PI / 2;
+            crossbar.position.set(0, 2.2, 0);
+            const net = new THREE.Mesh(
+              new THREE.BoxGeometry(5.2, 2.1, 1.2),
+              new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, wireframe: true })
+            );
+            net.position.set(0, 1.05, gz < 0 ? -0.6 : 0.6);
+            goal.add(post1, post2, crossbar, net);
+            goal.position.set(0, 0.05, gz);
+            g.add(goal);
+          });
+        } else if (loc.type === "flagpole") {
+          // เสาธงชาติไทยพร้อมฐานปูนและผืนธงไตรรงค์ที่โบกสะบัดได้
+          const base1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.8), whiteTrimMat);
+          base1.position.y = 0.18;
+          const base2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 2.4), whiteTrimMat);
+          base2.position.y = 0.55;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 10.5, 10), metalMat);
+          pole.position.y = 5.6;
+          pole.castShadow = !isSoftwareGl;
+          const finial = new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 })
+          );
+          finial.position.y = 10.9;
+
+          const flagGeo = new THREE.PlaneGeometry(2.6, 1.6, 10, 4);
+          flagGeo.translate(1.3, 0, 0);
+          const flagMesh = new THREE.Mesh(
+            flagGeo,
+            new THREE.MeshStandardMaterial({ map: makeThaiFlagTexture(), side: THREE.DoubleSide, roughness: 0.6 })
+          );
+          flagMesh.position.set(0.06, 9.7, 0);
+          flagMesh.userData.isWavingFlag = true;
+          g.add(base1, base2, pole, finial, flagMesh);
+        } else if (loc.type === "field_basketball") {
+          // สนามบาสเกตบอลและแป้นบาส 2 ฝั่ง
+          const court = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.12, d),
+            new THREE.MeshStandardMaterial({ map: makeBasketballTexture(), roughness: 0.85 })
+          );
+          court.position.y = 0.06;
+          court.receiveShadow = true;
+          g.add(court);
+
+          [-d / 2 + 1.4, d / 2 - 1.4].forEach((bz, idx) => {
+            const hoop = new THREE.Group();
+            const dir = idx === 0 ? 1 : -1;
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.3, 8), metalMat);
+            pole.position.set(0, 1.65, 0);
+            const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.12), whiteTrimMat);
+            board.position.set(0, 3.1, dir * 0.45);
+            const rim = new THREE.Mesh(
+              new THREE.TorusGeometry(0.32, 0.05, 8, 16),
+              new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 })
+            );
+            rim.rotation.x = Math.PI / 2;
+            rim.position.set(0, 2.75, dir * 0.85);
+            hoop.add(pole, board, rim);
+            hoop.position.set(0, 0.1, bz);
+            g.add(hoop);
+          });
+        } else if (loc.type === "playground") {
+          // สนามเด็กเล่น: พื้นทราย/หญ้า ชิงช้า กระดานลื่น ม้ากระดก
+          const pad = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.1, d),
+            new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.92 })
+          );
+          pad.position.y = 0.05;
+          pad.receiveShadow = true;
+          const sandPit = new THREE.Mesh(
+            new THREE.BoxGeometry(w - 2.2, 0.14, 15),
+            new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })
+          );
+          sandPit.position.set(0, 0.06, -1);
+          sandPit.receiveShadow = true;
+          g.add(pad, sandPit);
+
+          // กระดานลื่นสีสันสดใส
+          const slideGrp = new THREE.Group();
+          const platform = new THREE.Mesh(
+            new THREE.BoxGeometry(1.8, 2.0, 1.8),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 })
+          );
+          platform.position.y = 1.0;
+          const roof = new THREE.Mesh(
+            new THREE.ConeGeometry(1.6, 1.2, 4),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
+          );
+          roof.rotation.y = Math.PI / 4;
+          roof.position.y = 2.6;
+          const chute = new THREE.Mesh(
+            new THREE.BoxGeometry(1.0, 0.15, 3.2),
+            new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35 })
+          );
+          chute.rotation.x = Math.PI / 5.2;
+          chute.position.set(0, 1.05, 1.9);
+          slideGrp.add(platform, roof, chute);
+          slideGrp.position.set(-1.5, 0.1, -5.5);
+          g.add(slideGrp);
+
+          // ชิงช้าคู่
+          const swingGrp = new THREE.Group();
+          const barMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45 });
+          const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.2, 8), barMat);
+          topBar.rotation.z = Math.PI / 2;
+          topBar.position.y = 2.5;
+          [-2.0, 2.0].forEach((sx) => {
+            const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8), barMat);
+            leg1.position.set(sx, 1.25, -0.6);
+            leg1.rotation.x = 0.22;
+            const leg2 = leg1.clone();
+            leg2.position.set(sx, 1.25, 0.6);
+            leg2.rotation.x = -0.22;
+            swingGrp.add(leg1, leg2);
+          });
+          [-0.85, 0.85].forEach((seatX) => {
+            const seat = new THREE.Mesh(
+              new THREE.BoxGeometry(0.8, 0.12, 0.45),
+              new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+            );
+            seat.position.set(seatX, 0.75, 0);
+            swingGrp.add(seat);
+          });
+          swingGrp.add(topBar);
+          swingGrp.position.set(1.2, 0.1, 2.5);
+          g.add(swingGrp);
+
+          // ม้ากระดก
+          const seesaw = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5, 0.16, 3.6),
+            new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.5 })
+          );
+          seesaw.position.set(-1.5, 0.7, 7.5);
+          seesaw.rotation.x = 0.16;
+          const fulcrum = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 4), metalMat);
+          fulcrum.position.set(-1.5, 0.35, 7.5);
+          g.add(seesaw, fulcrum);
+        } else if (loc.type === "garden") {
+          // สวนหย่อมและศาลาพักผ่อน 4 หลังตามแผนผังจริง
+          const lawn = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.1, d),
+            new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.9 })
+          );
+          lawn.position.y = 0.05;
+          lawn.receiveShadow = true;
+          g.add(lawn);
+
+          [-11.5, -3.8, 3.8, 11.5].forEach((sz) => {
+            const sala = new THREE.Group();
+            const deck = new THREE.Mesh(
+              new THREE.BoxGeometry(3.4, 0.25, 3.4),
+              new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 })
+            );
+            deck.position.y = 0.15;
+            sala.add(deck);
+            [
+              [-1.3, -1.3],
+              [1.3, -1.3],
+              [-1.3, 1.3],
+              [1.3, 1.3]
+            ].forEach(([px, pz]) => {
+              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), darkWoodMat);
+              post.position.set(px, 1.25, pz);
+              post.castShadow = !isSoftwareGl;
+              sala.add(post);
+            });
+            const roof = new THREE.Mesh(
+              new THREE.ConeGeometry(2.8, 1.5, 4),
+              new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65, flatShading: true })
+            );
+            roof.rotation.y = Math.PI / 4;
+            roof.position.y = 3.0;
+            roof.castShadow = !isSoftwareGl;
+            sala.add(roof);
+            sala.position.set(0, 0.05, sz);
+            g.add(sala);
+          });
+        } else if (loc.type === "garage") {
+          // โรงจอดรถพร้อมรถยนต์และรถจักรยานยนต์จำลอง
+          const floor = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.15, d),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 })
+          );
+          floor.position.y = 0.08;
+          g.add(floor);
+
+          [
+            [-2.2, -4.2],
+            [2.2, -4.2],
+            [-2.2, 0],
+            [2.2, 0],
+            [-2.2, 4.2],
+            [2.2, 4.2]
+          ].forEach(([px, pz]) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, h, 8), metalMat);
+            p.position.set(px, h / 2, pz);
+            g.add(p);
+          });
+
+          const roof = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 0.6, 0.22, d + 0.6),
+            new THREE.MeshStandardMaterial({ color: loc.roofColor, roughness: 0.6 })
+          );
+          roof.position.y = h;
+          roof.rotation.z = -0.08;
+          roof.castShadow = !isSoftwareGl;
+          g.add(roof);
+
+          // รถยนต์ Low-Poly จอดในโรงรถ 2 คัน
+          [-2.4, 2.4].forEach((cz, idx) => {
+            const car = new THREE.Group();
+            const body = new THREE.Mesh(
+              new THREE.BoxGeometry(2.6, 0.75, 1.5),
+              new THREE.MeshStandardMaterial({ color: idx === 0 ? 0xf8fafc : 0x3b82f6, roughness: 0.35 })
+            );
+            body.position.y = 0.55;
+            const cabin = new THREE.Mesh(
+              new THREE.BoxGeometry(1.4, 0.55, 1.3),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25 })
+            );
+            cabin.position.set(0.15, 1.1, 0);
+            car.add(body, cabin);
+            car.position.set(0, 0.1, cz);
+            g.add(car);
+          });
+        } else if (loc.type === "canteen") {
+          // โรงอาหารโถงเปิดพร้อมโต๊ะและม้านั่งอาหารกลางวัน
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 0.3, d),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
+          );
+          base.position.y = 0.15;
+          base.receiveShadow = true;
+          g.add(base);
+
+          const backWall = new THREE.Mesh(
+            new THREE.BoxGeometry(w - 0.6, h - 0.6, 0.4),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.8 })
+          );
+          backWall.position.set(0, h / 2, d / 2 - 0.4);
+          g.add(backWall);
+
+          // เสาโรงอาหารและโต๊ะม้านั่งภายใน
+          for (let x = -w / 2 + 1; x <= w / 2 - 1; x += 4) {
+            [-d / 2 + 0.6, d / 2 - 0.6].forEach((z) => {
+              const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, h, 0.32), whiteTrimMat);
+              col.position.set(x, h / 2, z);
+              col.castShadow = !isSoftwareGl;
+              g.add(col);
+            });
+            if (x < w / 2 - 2) {
+              const table = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.15, 1.2),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 })
+              );
+              table.position.set(x + 1.5, 0.8, -1.0);
+              g.add(table);
+            }
+          }
+
+          const roof = createPitchedRoof(d, w, 1.9, loc.roofColor);
+          roof.rotation.y = Math.PI / 2;
+          roof.position.y = h - 0.2;
+          g.add(roof);
+        } else if (loc.type === "building_2fl") {
+          // อาคารเรียนสีส้ม 2 ชั้น แบบ สปช.105/29 พร้อมบันไดขึ้นชั้นสองและระเบียง
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 2.2, 0.45, d + 1.2),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 })
+          );
+          base.position.set(-0.8, 0.22, 0);
+          base.receiveShadow = true;
+          g.add(base);
+
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.78 })
+          );
+          body.position.y = h / 2 + 0.4;
+          body.castShadow = !isSoftwareGl;
+          body.receiveShadow = true;
+          g.add(body);
+
+          // แถบสีส้ม-ครีมคั่นระหว่างชั้น 1 และชั้น 2
+          const belt = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 0.25, 0.42, d + 0.25),
+            new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.7 })
+          );
+          belt.position.y = h / 2 + 0.4;
+          g.add(belt);
+
+          decorateFacade(g, w, d, h, 2, loc.facing || "west");
+
+          // บันไดขึ้นชั้น 2 ที่ปลายอาคารฝั่งเหนือและฝั่งใต้
+          [-d / 2 - 1.2, d / 2 + 1.2].forEach((sz) => {
+            const stair = new THREE.Mesh(
+              new THREE.BoxGeometry(2.4, 3.8, 2.2),
+              new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+            );
+            stair.position.set(-1.2, 2.1, sz);
+            stair.castShadow = !isSoftwareGl;
+            g.add(stair);
+          });
+
+          const roof = createPitchedRoof(w, d, 2.4, loc.roofColor);
+          roof.position.y = h + 0.4;
+          g.add(roof);
+        } else if (loc.type === "building_admin") {
+          // อาคารอำนวยการหมายเลข 3 (ทรงตัว L ตามแผนผัง)
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 1.2, 0.4, d + 2.4),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 })
+          );
+          base.position.set(0, 0.2, -0.6);
+          g.add(base);
+
+          const mainBody = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.76 })
+          );
+          mainBody.position.y = h / 2 + 0.35;
+          mainBody.castShadow = !isSoftwareGl;
+          mainBody.receiveShadow = true;
+          g.add(mainBody);
+
+          // ปีกยื่นด้านขวาตามแผนผังอาคาร 3
+          const wing = new THREE.Mesh(
+            new THREE.BoxGeometry(6.5, h, 5.2),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.76 })
+          );
+          wing.position.set(w / 2 - 3.25, h / 2 + 0.35, -d / 2 - 2.3);
+          wing.castShadow = !isSoftwareGl;
+          g.add(wing);
+
+          decorateFacade(g, w, d, h, 1, "north");
+
+          const roofMain = createPitchedRoof(d, w, 2.1, loc.roofColor);
+          roofMain.rotation.y = Math.PI / 2;
+          roofMain.position.y = h + 0.35;
+          g.add(roofMain);
+
+          const roofWing = createPitchedRoof(6.5, 5.4, 1.8, loc.roofColor);
+          roofWing.position.set(w / 2 - 3.25, h + 0.35, -d / 2 - 2.3);
+          g.add(roofWing);
+        } else {
+          // อาคารเรียนและอาคารบริการทรงมาตรฐาน สปช. (อาคารอนุบาล, อาคารสีฟ้า, ราชพฤกษ์, อเนกประสงค์, ห้องน้ำ)
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 1.6, 0.4, d + 1.6),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 })
+          );
+          base.position.y = 0.2;
+          base.receiveShadow = true;
+          g.add(base);
+
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color: loc.wallColor, roughness: 0.78 })
+          );
+          body.position.y = h / 2 + 0.35;
+          body.castShadow = !isSoftwareGl;
+          body.receiveShadow = true;
+          g.add(body);
+
+          if (loc.type !== "toilet") {
+            decorateFacade(g, w, d, h, 1, loc.facing || "north");
+          }
+
+          const isWideX = w >= d;
+          const roof = createPitchedRoof(isWideX ? d : w, isWideX ? w : d, loc.type === "toilet" ? 1.2 : 2.1, loc.roofColor);
+          if (isWideX) roof.rotation.y = Math.PI / 2;
+          roof.position.y = h + 0.35;
+          g.add(roof);
+        }
+
+        // กล่องขอบเขต Highlight เรืองแสงเมื่อเลือกสถานที่
+        const boxGeo = new THREE.BoxGeometry(w + 1.8, Math.max(h + 2.2, 2.5), d + 1.8);
+        const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+        const highlightLines = new THREE.LineSegments(
+          edgesGeo,
+          new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 })
+        );
+        highlightLines.position.y = Math.max(h + 2.2, 2.5) / 2;
+        highlightLines.visible = false;
+        g.add(highlightLines);
+        g.userData.highlightLines = highlightLines;
+
+        // ผูกข้อมูล Raycasting สำหรับทุก Mesh ภายในกลุ่ม
+        g.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.locationId = loc.id;
+            clickableMeshes.push(child);
+          }
+        });
+
+        // ป้ายชื่อภาษาไทยลอยเหนืออาคาร (CSS2DObject)
+        const labelDiv = document.createElement("button");
+        labelDiv.type = "button";
+        labelDiv.className = "campus-label-3d";
+        labelDiv.innerHTML = `<span class="campus-label-num">${loc.mapNumber}</span><span>${loc.name.replace(" (สปช.105/29)", "")}</span>`;
+        labelDiv.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectLocation(loc.id, true);
+        });
+
+        const labelObj = new CSS2DObject(labelDiv);
+        labelObj.position.set(0, Math.max(h + 2.6, 3.2), 0);
+        g.add(labelObj);
+
+        campusGroup.add(g);
+        locationObjects[loc.id] = g;
+        locationLabels[loc.id] = labelDiv;
+      }
+
+      CAMPUS_LOCATIONS.forEach(buildLocationModel);
+
+      /* ========================================================================
+         ส่วนที่ 7: ต้นไม้ใหญ่ ต้นปาล์ม และเสาไฟถนน (ใช้ InstancedMesh เพื่อประสิทธิภาพ)
+         ======================================================================== */
+      {
+        const shadeTreePositions = [
+          // ขอบซ้าย-ขวา-ล่างของสนามฟุตบอล (ตามตำแหน่งต้นไม้ในแผนผังจริง)
+          [-13.5, -22],
+          [-13.5, -15],
+          [-13.5, -8],
+          [-13.5, -1],
+          [-13.5, 6],
+          [17.5, -22],
+          [17.5, -15],
+          [17.5, -8],
+          [17.5, -1],
+          [17.5, 6],
+          [-9.5, 8.2],
+          [-4.5, 8.2],
+          [8.5, 8.2],
+          [13.5, 8.2],
+          // ต้นไม้ในสนามเด็กเล่นและโซนหลังอาคารสีฟ้า
+          [-32.5, -21],
+          [-25.5, -18],
+          [-32.0, 5],
+          [42.0, 14.5],
+          [46.5, 14.5],
+          [50.5, 14.5],
+          // รอบนอกโรงเรียน
+          [-52, -24],
+          [-52, 18],
+          [52, -24],
+          [52, 30]
+        ];
+
+        const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 2.2, 7);
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+        const crownGeo = new THREE.IcosahedronGeometry(1.75, 1);
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85, flatShading: true });
+
+        const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, shadeTreePositions.length);
+        const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, shadeTreePositions.length);
+        trunkInst.castShadow = !isSoftwareGl;
+        crownInst.castShadow = !isSoftwareGl;
+
+        const dummy = new THREE.Object3D();
+        const tint = new THREE.Color();
+        shadeTreePositions.forEach(([x, z], i) => {
+          const s = 0.85 + ((i * 37) % 30) / 100;
+          dummy.position.set(x, 1.1 * s, z);
+          dummy.rotation.set(0, i * 0.7, 0);
+          dummy.scale.set(s, s, s);
+          dummy.updateMatrix();
+          trunkInst.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(x, 2.75 * s, z);
+          dummy.scale.set(s, s * 0.92, s);
+          dummy.updateMatrix();
+          crownInst.setMatrixAt(i, dummy.matrix);
+
+          tint.setHSL(0.32 + ((i % 5) - 2) * 0.015, 0.65, 0.42 + (i % 3) * 0.04);
+          crownInst.setColorAt(i, tint);
+        });
+        crownInst.instanceColor.needsUpdate = true;
+        trunkInst.computeBoundingSphere();
+        crownInst.computeBoundingSphere();
+        campusGroup.add(trunkInst, crownInst);
+
+        // ต้นปาล์มและต้นมะพร้าวบริเวณสวนหย่อมหน้าอาคารสีฟ้า
+        const palmPositions = [
+          [37.5, -21],
+          [37.5, -15.5],
+          [37.5, -7.8],
+          [37.5, 0.2],
+          [37.5, 7.8],
+          [34.5, -18],
+          [34.5, 3]
+        ];
+        const palmTrunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 4.4, 7);
+        const palmCrownGeo = new THREE.ConeGeometry(1.7, 1.1, 6);
+        const palmTrunkInst = new THREE.InstancedMesh(palmTrunkGeo, trunkMat, palmPositions.length);
+        const palmCrownInst = new THREE.InstancedMesh(
+          palmCrownGeo,
+          new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8, flatShading: true }),
+          palmPositions.length
+        );
+        palmCrownInst.castShadow = !isSoftwareGl;
+
+        palmPositions.forEach(([x, z], i) => {
+          dummy.position.set(x, 2.2, z);
+          dummy.rotation.set(0.04 * (i % 2 ? 1 : -1), i, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          palmTrunkInst.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(x, 4.5, z);
+          dummy.rotation.set(0, i * 0.8, 0);
+          dummy.updateMatrix();
+          palmCrownInst.setMatrixAt(i, dummy.matrix);
+        });
+        palmTrunkInst.computeBoundingSphere();
+        palmCrownInst.computeBoundingSphere();
+        campusGroup.add(palmTrunkInst, palmCrownInst);
+      }
+
+      // เสาไฟส่องสว่างภายในโรงเรียน (เปิดไฟอัตโนมัติในเวลากลางคืน)
+      {
+        const lampCoords = [
+          [-34.2, -20],
+          [-34.2, -4],
+          [-34.2, 11],
+          [28.2, -20],
+          [28.2, -4],
+          [28.2, 11],
+          [-8, 11.2],
+          [12, 11.2],
+          [-18, -28.4],
+          [18, -28.4]
+        ];
+        const postGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.8, 8);
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.5 });
+        const bulbGeo = new THREE.SphereGeometry(0.28, 10, 10);
+
+        lampCoords.forEach(([x, z], idx) => {
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.set(x, 1.9, z);
+          const bulbMat = new THREE.MeshStandardMaterial({
+            color: 0xfef3c7,
+            emissive: 0xfde047,
+            emissiveIntensity: 0
+          });
+          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+          bulb.position.set(x, 3.9, z);
+          campusGroup.add(post, bulb);
+          lampBulbs.push(bulbMat);
+
+          // ใส่ PointLight เฉพาะจุดสำคัญ 4 จุดเพื่อรักษาเฟรมเรตลื่นไหล
+          if (idx % 3 === 0) {
+            const pLight = new THREE.PointLight(0xfde047, 0, 28, 1.6);
+            pLight.position.set(x, 4.2, z);
+            scene.add(pLight);
+            nightPointLights.push(pLight);
+          }
+        });
+      }
+
+      /* ========================================================================
+         ส่วนที่ 8: เส้นทางเดิน 3 มิติแบบเรืองแสงพร้อมลูกศรเคลื่อนไหว
+         ======================================================================== */
+      const routeGroup = new THREE.Group();
+      scene.add(routeGroup);
+      let routeArrows = [];
+      let activeRouteCurve = null;
+      let activeRouteCoords = [];
+
+      function clearRouteVisuals() {
+        while (routeGroup.children.length > 0) {
+          const child = routeGroup.children[0];
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) child.material.dispose();
+          routeGroup.remove(child);
+        }
+        routeArrows = [];
+        activeRouteCurve = null;
+        activeRouteCoords = [];
+        document.getElementById("route-summary-card").classList.remove("visible");
+        drawMiniMap();
+      }
+
+      function renderRoute3D(nodeIds, startLabel, destName) {
+        clearRouteVisuals();
+        if (!nodeIds || nodeIds.length === 0) return;
+
+        const pts = nodeIds.map((id) => new THREE.Vector3(NAV_NODES[id].x, 0.42, NAV_NODES[id].z));
+        activeRouteCoords = nodeIds.map((id) => ({ x: NAV_NODES[id].x, z: NAV_NODES[id].z }));
+
+        if (pts.length === 1) {
+          pts.push(pts[0].clone().add(new THREE.Vector3(0.1, 0, 0.1)));
+        }
+
+        // สร้างท่อเส้นทางสีฟ้าอมเขียวเรืองแสง
+        const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.12);
+        activeRouteCurve = curve;
+
+        const tubeGeo = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 14), 0.34, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.9,
+          roughness: 0.2
+        });
+        const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        routeGroup.add(tubeMesh);
+
+        // จุดเริ่มต้น (สีเขียว) และจุดปลายทาง (สีเหลืองทอง)
+        const startPin = new THREE.Mesh(
+          new THREE.SphereGeometry(0.75, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.6 })
+        );
+        startPin.position.copy(pts[0]).setY(0.8);
+        routeGroup.add(startPin);
+
+        const endPin = new THREE.Mesh(
+          new THREE.ConeGeometry(0.95, 2.2, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.7 })
+        );
+        endPin.rotation.x = Math.PI;
+        endPin.position.copy(pts[pts.length - 1]).setY(2.2);
+        routeGroup.add(endPin);
+
+        // ลูกศรเคลื่อนไหวแสดงทิศทางการเดินตามเส้นทาง
+        const arrowCount = Math.max(5, Math.floor(curve.getLength() / 6));
+        const arrowGeo = new THREE.ConeGeometry(0.55, 1.35, 8);
+        arrowGeo.rotateX(Math.PI / 2);
+        const arrowMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0x34d399,
+          emissiveIntensity: 1.0
+        });
+
+        for (let i = 0; i < arrowCount; i++) {
+          const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+          arrow.userData.offset = i / arrowCount;
+          routeGroup.add(arrow);
+          routeArrows.push(arrow);
+        }
+
+        // คำนวณระยะทางโดยประมาณ (1 หน่วย ≈ 1.5 เมตร)
+        let totalUnits = 0;
+        for (let i = 1; i < nodeIds.length; i++) {
+          const a = NAV_NODES[nodeIds[i - 1]];
+          const b = NAV_NODES[nodeIds[i]];
+          totalUnits += Math.hypot(a.x - b.x, a.z - b.z);
+        }
+        const meters = Math.round(totalUnits * 1.5);
+        const walkSec = Math.max(15, Math.round(meters / 1.2));
+
+        document.getElementById("route-summary-title").textContent = `เส้นทางไป: ${destName}`;
+        document.getElementById("route-summary-meta").innerHTML =
+          `<span>ระยะทางประมาณ ${meters} เมตร</span><span>·</span><span>เวลาเดิน ~${walkSec} วินาที</span>`;
+
+        const stepsEl = document.getElementById("route-steps-list");
+        stepsEl.innerHTML = nodeIds
+          .map((id, idx) => `<div>${idx + 1}. ${NAV_NODES[id].label}</div>`)
+          .join("");
+        document.getElementById("route-summary-card").classList.add("visible");
+
+        drawMiniMap();
+      }
+
+      /* ========================================================================
+         ส่วนที่ 9: ระบบกลางวัน–กลางคืน (00.00 – 24.00 น.)
+         ======================================================================== */
+      const _skyDay = new THREE.Color(0x7dd3fc);
+      const _skyMorning = new THREE.Color(0xfdba74);
+      const _skyEvening = new THREE.Color(0xfb923c);
+      const _skyNight = new THREE.Color(0x0f172a);
+      const _currentSky = new THREE.Color();
+
+      function updateTimeOfDay(hour) {
+        const h = ((hour % 24) + 24) % 24;
+        const hh = Math.floor(h);
+        const mm = Math.round((h - hh) * 60) % 60;
+        document.getElementById("time-readout").textContent =
+          `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} น.`;
+
+        // อัปเดตปุ่ม preset
+        document.querySelectorAll(".time-preset-btn").forEach((btn) => {
+          const bh = parseFloat(btn.dataset.hour);
+          btn.classList.toggle("is-active", Math.abs(bh - h) < 0.6);
+        });
+
+        let periodLabel = "";
+        let sunElevation = 0;
+        let nightFactor = 0;
+
+        if (h >= 5.5 && h < 9) {
+          const t = (h - 5.5) / 3.5;
+          _currentSky.copy(_skyNight).lerp(_skyMorning, Math.min(1, t * 1.4)).lerp(_skyDay, Math.max(0, t - 0.3));
+          sunLight.color.setHex(0xfed7aa);
+          sunLight.intensity = 0.7 + t * 0.8;
+          ambientLight.intensity = 0.3 + t * 0.1;
+          hemiLight.intensity = 0.45 + t * 0.2;
+          sunElevation = 15 + t * 35;
+          nightFactor = Math.max(0, 1 - t * 2);
+          periodLabel = "ช่วงเช้า · แสงอาทิตย์อ่อน ๆ";
+        } else if (h >= 9 && h < 16.5) {
+          _currentSky.copy(_skyDay);
+          sunLight.color.setHex(0xfffbeb);
+          sunLight.intensity = 1.55;
+          ambientLight.intensity = 0.4;
+          hemiLight.intensity = 0.7;
+          sunElevation = 65;
+          nightFactor = 0;
+          periodLabel = "ช่วงกลางวัน · ท้องฟ้าแจ่มใส";
+        } else if (h >= 16.5 && h < 19.5) {
+          const t = (h - 16.5) / 3.0;
+          _currentSky.copy(_skyDay).lerp(_skyEvening, Math.min(1, t * 1.5)).lerp(_skyNight, Math.max(0, (t - 0.45) * 1.8));
+          sunLight.color.setHex(0xfb923c);
+          sunLight.intensity = Math.max(0.25, 1.4 - t * 1.15);
+          ambientLight.intensity = 0.35 - t * 0.15;
+          hemiLight.intensity = 0.55 - t * 0.32;
+          sunElevation = Math.max(8, 50 - t * 42);
+          nightFactor = Math.max(0, (t - 0.35) / 0.65);
+          periodLabel = "ช่วงเย็น · แสงสีส้มอบอุ่น";
+        } else {
+          _currentSky.copy(_skyNight);
+          sunLight.color.setHex(0x93c5fd);
+          sunLight.intensity = 0.28;
+          ambientLight.intensity = 0.2;
+          hemiLight.intensity = 0.26;
+          sunElevation = 35;
+          nightFactor = 1;
+          periodLabel = "ช่วงกลางคืน · เปิดไฟอาคารและไฟทางเดิน";
+        }
+
+        document.getElementById("time-period-text").textContent = periodLabel;
+        scene.background.copy(_currentSky);
+        scene.fog.color.copy(_currentSky);
+
+        // เคลื่อนตำแหน่งดวงอาทิตย์ตามช่วงเวลา
+        const angle = ((h - 6) / 12) * Math.PI;
+        sunLight.position.set(Math.cos(angle) * 70, Math.max(18, sunElevation), 34);
+
+        // เปิด-ปิดแสงไฟหน้าต่างอาคารและเสาไฟถนน
+        windowMaterials.forEach((m) => {
+          m.emissiveIntensity = nightFactor * 1.15;
+        });
+        lampBulbs.forEach((m) => {
+          m.emissiveIntensity = nightFactor * 1.8;
+        });
+        nightPointLights.forEach((pl) => {
+          pl.intensity = nightFactor * 18;
+        });
+      }
+
+      /* ========================================================================
+         ส่วนที่ 10: ระบบโต้ตอบ การเลือกอาคาร กล้องเคลื่อนไหว และ Raycaster
+         ======================================================================== */
+      let selectedLocationId = null;
+      let isTopDownView = false;
+      let camAnimActive = false;
+      const desiredCamPos = new THREE.Vector3().copy(OVERVIEW_CAM.pos);
+      const desiredCamTarget = new THREE.Vector3().copy(OVERVIEW_CAM.target);
+
+      function flyCameraTo(pos, target) {
+        desiredCamPos.copy(pos);
+        desiredCamTarget.copy(target);
+        camAnimActive = true;
+      }
+
+      controls.addEventListener("start", () => {
+        camAnimActive = false;
+      });
+
+      let lastMiniDraw = 0;
+      controls.addEventListener("change", () => {
+        const now = performance.now();
+        if (now - lastMiniDraw > 80) {
+          lastMiniDraw = now;
+          drawMiniMap();
+        }
+      });
+
+      renderer.domElement.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+      });
+
+      function selectLocation(id, shouldFly = true, customTitle = null) {
+        const loc = CAMPUS_LOCATIONS.find((l) => l.id === id);
+        if (!loc) return;
+
+        // ล้าง Highlight เก่า
+        if (selectedLocationId && locationObjects[selectedLocationId]) {
+          const prevHL = locationObjects[selectedLocationId].userData.highlightLines;
+          if (prevHL) {
+            prevHL.visible = false;
+            prevHL.material.opacity = 0;
+          }
+          locationLabels[selectedLocationId]?.classList.remove("is-selected");
+        }
+
+        selectedLocationId = id;
+        const currObj = locationObjects[id];
+        if (currObj && currObj.userData.highlightLines) {
+          currObj.userData.highlightLines.visible = true;
+          currObj.userData.highlightLines.material.opacity = 0.95;
+        }
+        locationLabels[id]?.classList.add("is-selected");
+
+        // อัปเดต Active ในเมนูซ้าย
+        document.querySelectorAll(".nav-item-btn").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.id === id);
+        });
+
+        // เคลื่อนกล้องไปยังอาคาร/สถานที่
+        if (shouldFly) {
+          isTopDownView = false;
+          document.getElementById("btn-view-mode").classList.remove("is-active");
+          document.getElementById("view-mode-text").textContent = "มุมมอง 3 มิติ";
+          const off = loc.cameraOffset || { x: 0, y: 18, z: 22 };
+          flyCameraTo(
+            new THREE.Vector3(loc.pos.x + off.x, off.y, loc.pos.z + off.z),
+            new THREE.Vector3(loc.pos.x, 1.5, loc.pos.z)
+          );
+        }
+
+        // แสดงหน้าต่างข้อมูลรายละเอียด
+        document.getElementById("info-kicker").textContent =
+          `${loc.category} · หมายเลข/รหัส: ${loc.mapNumber}`;
+        document.getElementById("info-title").textContent = customTitle ? `${customTitle} (${loc.name})` : loc.name;
+        document.getElementById("info-meta").innerHTML =
+          `<span>จำนวนชั้น: ${loc.floors}</span><span>·</span><span>ขนาดพื้นที่อ้างอิงผัง: ~${Math.round(loc.size.w * 1.5)} × ${Math.round(loc.size.d * 1.5)} ม.</span>`;
+        document.getElementById("info-desc").textContent = loc.description;
+
+        const roomsEl = document.getElementById("info-rooms-list");
+        if (loc.rooms && loc.rooms.length > 0) {
+          document.getElementById("info-rooms-section").style.display = "block";
+          roomsEl.innerHTML = loc.rooms
+            .map(
+              (r) =>
+                `<div class="room-entry"><strong>${r.name}</strong><small>${r.floor}</small></div>`
+            )
+            .join("");
+        } else {
+          document.getElementById("info-rooms-section").style.display = "none";
+        }
+
+        const noteEl = document.getElementById("info-note");
+        if (loc.note) {
+          noteEl.textContent = loc.note;
+          noteEl.style.display = "block";
+        } else {
+          noteEl.style.display = "none";
+        }
+
+        document.getElementById("info-card").classList.add("visible");
+        drawMiniMap();
+      }
+
+      // Raycaster ตรวจจับการคลิกอาคาร 3 มิติ
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener("pointerup", (e) => {
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist > 6) return; // เป็นการลากหมุนกล้อง ไม่ใช่การคลิกเลือก
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const hitId = hits[0].object.userData.locationId;
+          if (hitId) selectLocation(hitId, true);
+        }
+      });
+
+      renderer.domElement.addEventListener("pointermove", (e) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "grab";
+      });
+
+      /* ========================================================================
+         ส่วนที่ 11: แผนที่ย่อ (Mini Map) มุมขวาล่าง
+         ======================================================================== */
+      const miniCanvas = document.getElementById("minimap-canvas");
+      const miniCtx = miniCanvas.getContext("2d");
+
+      function worldToMini(wx, wz) {
+        const nx = (wx + 56) / 112;
+        const nz = (wz + 36) / 72;
+        return { x: nx * miniCanvas.width, y: nz * miniCanvas.height };
+      }
+
+      function drawMiniMap() {
+        const w = miniCanvas.width;
+        const h = miniCanvas.height;
+        miniCtx.clearRect(0, 0, w, h);
+
+        // พื้นหลังแผนที่ย่อ
+        miniCtx.fillStyle = "#dcfce7";
+        miniCtx.fillRect(0, 0, w, h);
+
+        // ถนนสาย 3004 ด้านบน
+        miniCtx.fillStyle = "#334155";
+        miniCtx.fillRect(0, 0, w, 24);
+
+        // ถนนภายในซ้าย + ถนนประตู 1 & 2
+        const g1 = worldToMini(-37, -30);
+        const g2 = worldToMini(31, -30);
+        miniCtx.fillStyle = "#cbd5e1";
+        miniCtx.fillRect(g1.x - 6, 24, 12, h - 55);
+        miniCtx.fillRect(g2.x - 6, 24, 12, h - 75);
+
+        // ถนนสีรุ้ง
+        const rbStart = worldToMini(-14, 14);
+        const rbEnd = worldToMini(33, 14);
+        const grad = miniCtx.createLinearGradient(rbStart.x, 0, rbEnd.x, 0);
+        grad.addColorStop(0, "#ef4444");
+        grad.addColorStop(0.25, "#facc15");
+        grad.addColorStop(0.5, "#22c55e");
+        grad.addColorStop(0.75, "#0ea5e9");
+        grad.addColorStop(1, "#8b5cf6");
+        miniCtx.fillStyle = grad;
+        miniCtx.fillRect(rbStart.x, rbStart.y - 6, rbEnd.x - rbStart.x, 12);
+
+        // วาดอาคารและสนามทั้งหมดตามพิกัดจริง
+        CAMPUS_LOCATIONS.forEach((loc) => {
+          if (loc.type === "gate" || loc.type === "road" || loc.type === "rainbow") return;
+          const tl = worldToMini(loc.pos.x - loc.size.w / 2, loc.pos.z - loc.size.d / 2);
+          const br = worldToMini(loc.pos.x + loc.size.w / 2, loc.pos.z + loc.size.d / 2);
+          miniCtx.fillStyle =
+            loc.id === selectedLocationId
+              ? "#facc15"
+              : loc.type === "field_football"
+              ? "#65a30d"
+              : loc.type === "field_basketball"
+              ? "#94a3b8"
+              : loc.roofColor;
+          miniCtx.fillRect(tl.x, tl.y, Math.max(4, br.x - tl.x), Math.max(4, br.y - tl.y));
+          if (loc.id === selectedLocationId) {
+            miniCtx.strokeStyle = "#111827";
+            miniCtx.lineWidth = 2.5;
+            miniCtx.strokeRect(tl.x, tl.y, Math.max(4, br.x - tl.x), Math.max(4, br.y - tl.y));
+          }
+        });
+
+        // วาดเส้นทางนำทางบนแผนที่ย่อ
+        if (activeRouteCoords.length > 1) {
+          miniCtx.beginPath();
+          activeRouteCoords.forEach((pt, idx) => {
+            const mp = worldToMini(pt.x, pt.z);
+            if (idx === 0) miniCtx.moveTo(mp.x, mp.y);
+            else miniCtx.lineTo(mp.x, mp.y);
+          });
+          miniCtx.strokeStyle = "#0284c7";
+          miniCtx.lineWidth = 4;
+          miniCtx.stroke();
+        }
+
+        // จุดตำแหน่งที่กล้องกำลังมองอยู่
+        const camPt = worldToMini(controls.target.x, controls.target.z);
+        miniCtx.beginPath();
+        miniCtx.arc(camPt.x, camPt.y, 6, 0, Math.PI * 2);
+        miniCtx.fillStyle = "#ef4444";
+        miniCtx.fill();
+        miniCtx.strokeStyle = "#ffffff";
+        miniCtx.lineWidth = 2;
+        miniCtx.stroke();
+      }
+
+      miniCanvas.addEventListener("click", (e) => {
+        const rect = miniCanvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const nz = (e.clientY - rect.top) / rect.height;
+        const wx = nx * 112 - 56;
+        const wz = nz * 72 - 36;
+        flyCameraTo(new THREE.Vector3(wx, 34, wz + 28), new THREE.Vector3(wx, 1, wz));
+      });
+
+      /* ========================================================================
+         ส่วนที่ 12: การสร้างเมนูด้านซ้าย ระบบค้นหา และปุ่มควบคุม UI ทั้งหมด
+         ======================================================================== */
+      const CATEGORIES = [
+        "ทางเข้าและการเดินทาง",
+        "อาคารเรียน",
+        "อาคารบริหารและบริการ",
+        "สนามและพื้นที่กิจกรรม"
+      ];
+
+      function renderSidebarMenu() {
+        const container = document.getElementById("explore-panel");
+        container.innerHTML = "";
+
+        CATEGORIES.forEach((cat) => {
+          const locs = CAMPUS_LOCATIONS.filter((l) => l.category === cat);
+          const shortcuts = ROOM_SHORTCUTS.filter((r) => r.category === cat);
+          const totalCount = locs.length + shortcuts.length;
+
+          const catSection = document.createElement("div");
+          catSection.className = "nav-category";
+          catSection.innerHTML = `
+            <div class="nav-cat-header">
+              <span>${cat}</span>
+              <span class="nav-cat-count">${totalCount} รายการ</span>
+            </div>
+            <div class="nav-items-list"></div>
+          `;
+          const listEl = catSection.querySelector(".nav-items-list");
+
+          locs.forEach((loc) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "nav-item-btn";
+            btn.dataset.id = loc.id;
+            btn.innerHTML = `
+              <div class="nav-item-left">
+                <span class="nav-item-icon" style="background:${loc.badgeColor};color:${loc.badgeText};">
+                  ${loc.mapNumber.length > 3 ? "•" : loc.mapNumber}
+                </span>
+                <div class="nav-item-text">
+                  <div class="nav-item-title">${loc.name}</div>
+                  <div class="nav-item-sub">${loc.rooms && loc.rooms[0] ? loc.rooms[0].name : loc.category}</div>
+                </div>
+              </div>
+              <span class="nav-item-arrow">›</span>
+            `;
+            btn.addEventListener("click", () => selectLocation(loc.id, true));
+            listEl.appendChild(btn);
+          });
+
+          shortcuts.forEach((rm) => {
+            const parentLoc = CAMPUS_LOCATIONS.find((l) => l.id === rm.parentId);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "nav-item-btn";
+            btn.dataset.id = rm.parentId;
+            btn.innerHTML = `
+              <div class="nav-item-left">
+                <span class="nav-item-icon" style="background:#f1f5f9;color:#0f172a;">ห้อง</span>
+                <div class="nav-item-text">
+                  <div class="nav-item-title">${rm.name}</div>
+                  <div class="nav-item-sub">${rm.sub}</div>
+                </div>
+              </div>
+              <span class="nav-item-arrow">›</span>
+            `;
+            btn.addEventListener("click", () => {
+              if (parentLoc) selectLocation(parentLoc.id, true, rm.name);
+            });
+            listEl.appendChild(btn);
+          });
+
+          container.appendChild(catSection);
+        });
+      }
+
+      function populateRouteDestinations() {
+        const selectEl = document.getElementById("route-dest-select");
+        selectEl.innerHTML = "";
+
+        CAMPUS_LOCATIONS.filter((l) => l.id !== "gate1" && l.id !== "gate2").forEach((loc) => {
+          const opt = document.createElement("option");
+          opt.value = loc.id;
+          opt.textContent = `${loc.name} (${loc.category})`;
+          selectEl.appendChild(opt);
+        });
+
+        [...ROOM_SHORTCUTS, ...EVENT_STATIONS].forEach((rm) => {
+          const opt = document.createElement("option");
+          opt.value = `room:${rm.parentId}:${rm.name}`;
+          opt.textContent = `${rm.name} — ${rm.sub}`;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      // ระบบค้นหาภาษาไทยแบบ Real-time
+      const searchInput = document.getElementById("search-input");
+      const searchClear = document.getElementById("search-clear");
+      const searchBox = document.getElementById("search-results-box");
+      const searchList = document.getElementById("search-results-list");
+      const searchMeta = document.getElementById("search-result-meta");
+
+      function handleSearch() {
+        const q = searchInput.value.trim().toLowerCase();
+        searchClear.classList.toggle("visible", q.length > 0);
+        if (!q) {
+          searchBox.classList.remove("active");
+          document.getElementById("explore-panel").style.display = "block";
+          return;
+        }
+
+        document.getElementById("tab-explore").click();
+        document.getElementById("explore-panel").style.display = "none";
+        searchBox.classList.add("active");
+
+        const matches = [];
+        CAMPUS_LOCATIONS.forEach((loc) => {
+          const text = `${loc.name} ${loc.mapNumber} ${loc.category} ${loc.rooms.map((r) => r.name).join(" ")}`.toLowerCase();
+          if (text.includes(q)) {
+            matches.push({ title: loc.name, sub: loc.category, id: loc.id, custom: null });
+          }
+        });
+        [...ROOM_SHORTCUTS, ...EVENT_STATIONS].forEach((rm) => {
+          if (`${rm.name} ${rm.sub}`.toLowerCase().includes(q)) {
+            matches.push({ title: rm.name, sub: rm.sub, id: rm.parentId, custom: rm.name });
+          }
+        });
+
+        searchMeta.textContent = `พบ ${matches.length} รายการสำหรับ "${searchInput.value.trim()}"`;
+        searchList.innerHTML = "";
+        if (matches.length === 0) {
+          searchList.innerHTML = `<div style="padding:10px;font-size:13px;color:#64748b;">ไม่พบสถานที่หรือห้องที่ค้นหา</div>`;
+          return;
+        }
+
+        matches.forEach((m) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "nav-item-btn";
+          btn.innerHTML = `
+            <div class="nav-item-left">
+              <span class="nav-item-icon" style="background:#fef9c3;color:#854d0e;">ค้น</span>
+              <div class="nav-item-text">
+                <div class="nav-item-title">${m.title}</div>
+                <div class="nav-item-sub">${m.sub}</div>
+              </div>
+            </div>
+            <span class="nav-item-arrow">›</span>
+          `;
+          btn.addEventListener("click", () => selectLocation(m.id, true, m.custom));
+          searchList.appendChild(btn);
+        });
+      }
+
+      searchInput.addEventListener("input", handleSearch);
+      searchClear.addEventListener("click", () => {
+        searchInput.value = "";
+        handleSearch();
+      });
+
+      // สลับแท็บสถานที่ / นำทาง
+      const tabExplore = document.getElementById("tab-explore");
+      const tabRoute = document.getElementById("tab-route");
+      tabExplore.addEventListener("click", () => {
+        tabExplore.classList.add("is-active");
+        tabRoute.classList.remove("is-active");
+        document.getElementById("explore-panel").style.display = searchInput.value.trim() ? "none" : "block";
+        document.getElementById("route-panel").classList.remove("active");
+      });
+      tabRoute.addEventListener("click", () => {
+        tabRoute.classList.add("is-active");
+        tabExplore.classList.remove("is-active");
+        document.getElementById("explore-panel").style.display = "none";
+        searchBox.classList.remove("active");
+        document.getElementById("route-panel").classList.add("active");
+      });
+
+      // ระบบนำทาง A* จากประตู 1 หรือ ประตู 2
+      let selectedStartGate = "n_gate1";
+      const gate1Btn = document.getElementById("start-gate-1");
+      const gate2Btn = document.getElementById("start-gate-2");
+      gate1Btn.addEventListener("click", () => {
+        selectedStartGate = "n_gate1";
+        gate1Btn.classList.add("is-active");
+        gate2Btn.classList.remove("is-active");
+      });
+      gate2Btn.addEventListener("click", () => {
+        selectedStartGate = "n_gate2";
+        gate2Btn.classList.add("is-active");
+        gate1Btn.classList.remove("is-active");
+      });
+
+      function triggerRouteTo(destValue) {
+        let locId = destValue;
+        let label = "";
+        if (destValue.startsWith("room:")) {
+          const parts = destValue.split(":");
+          locId = parts[1];
+          label = parts[2];
+        }
+        const loc = CAMPUS_LOCATIONS.find((l) => l.id === locId);
+        if (!loc) return;
+
+        const pathNodes = findShortestPathAStar(selectedStartGate, loc.entranceNode);
+        if (pathNodes) {
+          renderRoute3D(
+            pathNodes,
+            selectedStartGate === "n_gate1" ? "ประตูทางเข้าที่ 1" : "ประตูทางเข้าที่ 2",
+            label ? `${label} (${loc.name})` : loc.name
+          );
+          selectLocation(loc.id, false, label || null);
+          flyCameraTo(new THREE.Vector3(0, 72, 62), new THREE.Vector3(loc.pos.x * 0.35, 0, loc.pos.z * 0.35));
+        }
+      }
+
+      document.getElementById("btn-find-route").addEventListener("click", () => {
+        triggerRouteTo(document.getElementById("route-dest-select").value);
+      });
+      document.getElementById("btn-clear-route").addEventListener("click", clearRouteVisuals);
+
+      // ปุ่มนำทางด่วนบนการ์ดข้อมูลสถานที่
+      document.getElementById("info-nav-gate1").addEventListener("click", () => {
+        if (!selectedLocationId) return;
+        selectedStartGate = "n_gate1";
+        gate1Btn.classList.add("is-active");
+        gate2Btn.classList.remove("is-active");
+        tabRoute.click();
+        document.getElementById("route-dest-select").value = selectedLocationId;
+        triggerRouteTo(selectedLocationId);
+      });
+      document.getElementById("info-nav-gate2").addEventListener("click", () => {
+        if (!selectedLocationId) return;
+        selectedStartGate = "n_gate2";
+        gate2Btn.classList.add("is-active");
+        gate1Btn.classList.remove("is-active");
+        tabRoute.click();
+        document.getElementById("route-dest-select").value = selectedLocationId;
+        triggerRouteTo(selectedLocationId);
+      });
+
+      document.getElementById("info-close").addEventListener("click", () => {
+        document.getElementById("info-card").classList.remove("visible");
+      });
+
+      // ปุ่มเครื่องมือส่วนหัว
+      document.getElementById("btn-toggle-sidebar").addEventListener("click", () => {
+        document.getElementById("sidebar").classList.toggle("is-collapsed");
+      });
+
+      document.getElementById("btn-overview").addEventListener("click", () => {
+        isTopDownView = false;
+        document.getElementById("btn-view-mode").classList.remove("is-active");
+        document.getElementById("view-mode-text").textContent = "มุมมอง 3 มิติ";
+        flyCameraTo(OVERVIEW_CAM.pos, OVERVIEW_CAM.target);
+      });
+
+      document.getElementById("btn-view-mode").addEventListener("click", () => {
+        isTopDownView = !isTopDownView;
+        const btn = document.getElementById("btn-view-mode");
+        const txt = document.getElementById("view-mode-text");
+        btn.classList.toggle("is-active", isTopDownView);
+        if (isTopDownView) {
+          txt.textContent = "มุมมองแผนผัง";
+          flyCameraTo(new THREE.Vector3(0, 118, 1.5), new THREE.Vector3(0, 0, 1));
+        } else {
+          txt.textContent = "มุมมอง 3 มิติ";
+          flyCameraTo(OVERVIEW_CAM.pos, OVERVIEW_CAM.target);
+        }
+      });
+
+      let labelsVisible = true;
+      document.getElementById("btn-labels").addEventListener("click", () => {
+        labelsVisible = !labelsVisible;
+        document.getElementById("btn-labels").classList.toggle("is-active", labelsVisible);
+        labelLayerEl.classList.toggle("labels-hidden", !labelsVisible);
+      });
+
+      document.getElementById("btn-autorotate").addEventListener("click", () => {
+        controls.autoRotate = !controls.autoRotate;
+        document.getElementById("btn-autorotate").classList.toggle("is-active", controls.autoRotate);
+      });
+
+      document.getElementById("btn-fullscreen").addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.();
+        } else {
+          document.exitFullscreen?.();
+        }
+      });
+
+      const helpModal = document.getElementById("help-modal-backdrop");
+      document.getElementById("btn-help").addEventListener("click", () => helpModal.classList.add("open"));
+      document.getElementById("help-close").addEventListener("click", () => helpModal.classList.remove("open"));
+      helpModal.addEventListener("click", (e) => {
+        if (e.target === helpModal) helpModal.classList.remove("open");
+      });
+
+      // ตัวควบคุมเวลากลางวัน–กลางคืน
+      const timeSlider = document.getElementById("time-slider");
+      timeSlider.addEventListener("input", () => updateTimeOfDay(parseFloat(timeSlider.value)));
+      document.querySelectorAll(".time-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const h = parseFloat(btn.dataset.hour);
+          timeSlider.value = String(h);
+          updateTimeOfDay(h);
+        });
+      });
+
+      // เริ่มต้น UI
+      renderSidebarMenu();
+      populateRouteDestinations();
+      updateTimeOfDay(10);
+      drawMiniMap();
+
+      // พับเมนูอัตโนมัติบนหน้าจอมือถือเริ่มต้น เพื่อให้เห็นพื้นที่ 3 มิติเต็มตา
+      if (window.innerWidth <= 768) {
+        document.getElementById("sidebar").classList.add("is-collapsed");
+      }
+
+      /* ========================================================================
+         ส่วนที่ 13: ลูป Animation, เสาธงโบกสะบัด, ลูกศรนำทาง และการ Resize
+         ======================================================================== */
+      const clock = new THREE.Clock();
+      const _tmpPt = new THREE.Vector3();
+      const _tmpNext = new THREE.Vector3();
+
+      // Pre-compile shaders บน GPU จริง
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+
+      function animateFrame() {
+        const dt = Math.min(clock.getDelta(), 0.08);
+        const elapsed = clock.getElapsedTime();
+
+        // เคลื่อนกล้องแบบนุ่มนวล (Exponential Damping)
+        if (camAnimActive) {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamPos.x, 5.5, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamPos.y, 5.5, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamPos.z, 5.5, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredCamTarget.x, 5.5, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredCamTarget.y, 5.5, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredCamTarget.z, 5.5, dt);
+
+          if (camera.position.distanceTo(desiredCamPos) < 0.25 && controls.target.distanceTo(desiredCamTarget) < 0.15) {
+            camAnimActive = false;
+          }
+        }
+
+        // แอนิเมชันธงชาติไทยโบกสะบัด
+        const flagObj = locationObjects["flagpole"];
+        if (flagObj) {
+          flagObj.traverse((c) => {
+            if (c.userData.isWavingFlag) {
+              const posAttr = c.geometry.attributes.position;
+              for (let i = 0; i < posAttr.count; i++) {
+                const vx = posAttr.getX(i);
+                const wave = Math.sin(vx * 2.4 - elapsed * 4.8) * (vx * 0.08);
+                posAttr.setZ(i, wave);
+              }
+              posAttr.needsUpdate = true;
+              c.geometry.computeVertexNormals();
+            }
+          });
+        }
+
+        // แอนิเมชันลูกศรเคลื่อนไหวตามเส้นทางนำทาง A*
+        if (activeRouteCurve && routeArrows.length > 0) {
+          routeArrows.forEach((arrow) => {
+            const t = (arrow.userData.offset + elapsed * 0.14) % 1;
+            const nextT = Math.min(1, t + 0.02);
+            activeRouteCurve.getPointAt(t, _tmpPt);
+            activeRouteCurve.getPointAt(nextT, _tmpNext);
+            arrow.position.copy(_tmpPt);
+            arrow.position.y += 0.35;
+            _tmpNext.y = arrow.position.y;
+            arrow.lookAt(_tmpNext);
+          });
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        labelRenderer.render(scene, camera);
+
+        if (isSoftwareGl) {
+          afterDraw(animateFrame);
+        } else {
+          requestAnimationFrame(animateFrame);
+        }
+      }
+
+      // การรอคำสั่งวาดบน Software WebGL เพื่อไม่ให้ค้างเบราว์เซอร์
+      function afterDraw(cb) {
+        const gl = renderer.getContext();
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            setTimeout(cb, 80);
+          }
+        };
+        setTimeout(poll, 5);
+      }
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animateFrame();
+    </script>
+  </body>
+</html>

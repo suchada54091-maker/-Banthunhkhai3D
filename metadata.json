@@ -1,0 +1,6 @@
+{
+  "name": "แผนที่โรงเรียนบ้านทุ่งค่าย 3 มิติ",
+  "description": "เว็บแอปพลิเคชันแผนที่โรงเรียน 3 มิติแบบโต้ตอบได้ โรงเรียนบ้านทุ่งค่าย อำเภอย่านตาขาว จังหวัดตรัง",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
